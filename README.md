@@ -13,6 +13,17 @@ Nothing to install. Works with a keyboard or a touch screen.
 
 </div>
 
+<table>
+<tr>
+<td width="50%"><img src="docs/sideways-pass.jpg" alt="Sideways pass: drifting around a mountain bend at night"><br><b>Sideways pass.</b> Slide around the mountain.</td>
+<td width="50%"><img src="docs/safe-driving.jpg" alt="Safe driving: a towed safe smashing into a police car"><br><b>Safe driving.</b> The safe does the talking.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/endless-runway.jpg" alt="Endless runway: driving up the ramp of a moving cargo plane"><br><b>Endless runway.</b> Boarding is now open.</td>
+<td width="50%"><img src="docs/ice-breaker.jpg" alt="Ice breaker: a submarine breaking through the ice beside the car"><br><b>Ice breaker.</b> Yes, that is a submarine.</td>
+</tr>
+</table>
+
 ## The jobs
 
 | | Job | What you have to do | Note from management |
@@ -56,12 +67,6 @@ The rules, physics, rivals and scoring are written in
 [Blood](https://github.com/anomalyco/blood) and compiled to WebAssembly. The page only sends inputs
 and draws what it reads back, using [three.js](https://threejs.org).
 
-```mermaid
-flowchart LR
-    P[Keyboard or touch] -->|steer, gas, brake, nitro| W[Blood game logic<br>WebAssembly]
-    W -->|positions, speed, score| D[three.js scene,<br>sound and HUD]
-```
-
 **Robots test the game.** `bots.blood` has robot drivers that play every job, and the tests check that
 each job can be won with every car. They also check that holding the gas and hoping never works.
 
@@ -76,6 +81,7 @@ each job can be won with every car. They also check that holding the gas and hop
 | `build.py` | Packs everything into one page |
 | `index.html` | The built game, ready to host |
 | `og.jpg` | Preview picture for shared links |
+| `docs/` | Screenshots for this page |
 
 ## Build it yourself
 
