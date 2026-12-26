@@ -301,12 +301,13 @@ pub fn step_drift(mut s: [f64], _c: Input, dt: f64) {
     }
     let fin = length(2)
     s[PROGRESS] = clampf(s[PZ] / fin, 0.0, 1.0)
-    if s[PZ] >= fin {
+    // The job ends at the bottom or when time is up, and the points decide it either way
+    if s[PZ] >= fin || s[TIME_LEFT] <= 0.0 {
         s[GOAL_A] += s[HOLD]
         s[HOLD] = 0.0
         let pts = s[GOAL_A]
-        if pts >= DRIFT_GOAL { finish(mut s, true, 0.0, stars3(pts, 10000.0, 14000.0)) } else { finish(mut s, false, 5.0, 0.0) }
-    } else if s[TIME_LEFT] <= 0.0 { finish(mut s, false, 3.0, 0.0) }
+        if pts >= DRIFT_GOAL { finish(mut s, true, 0.0, stars3(pts, 10000.0, 14000.0)) } else { finish(mut s, false, if s[PZ] >= fin { 5.0 } else { 3.0 }, 0.0) }
+    }
 }
 
 // ── 3. The safe ──────────────────────────────────────────────────────────────────────────────
@@ -729,7 +730,7 @@ pub fn step_ice(mut s: [f64], _c: Input, dt: f64) {
                 let x = s[PX]
                 emit(mut s, EV_LAND, x, z)
                 let h = s[HEALTH]
-                finish(mut s, true, 0.0, stars3(h, 45.0, 80.0))
+                finish(mut s, true, 0.0, stars3(h, 45.0, 65.0))
             } else if s[PY] < -3.0 { finish(mut s, false, 10.0, 0.0) }
         }
         return

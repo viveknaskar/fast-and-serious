@@ -20,7 +20,7 @@ Nothing to install. Works with a keyboard or a touch screen.
 </tr>
 <tr>
 <td width="50%"><img src="docs/endless-runway.jpg" alt="Endless runway: driving up the ramp of a moving cargo plane"><br><b>Endless runway.</b> Boarding is now open.</td>
-<td width="50%"><img src="docs/ice-breaker.jpg" alt="Ice breaker: a submarine breaking through the ice beside the car"><br><b>Ice breaker.</b> Yes, that is a submarine.</td>
+<td width="50%"><img src="docs/ice-breaker.jpg" alt="Ice breaker: a submarine breaking through the ice ahead of the car"><br><b>Ice breaker.</b> Yes, that is a submarine.</td>
 </tr>
 </table>
 
