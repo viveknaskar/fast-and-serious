@@ -64,7 +64,7 @@ function tip(S) {
       if (Math.abs(px - w) > 2.2) return `Steer ${turn(w - px)} to the yellow box under the ${w < 0 ? 'left' : 'right'} wing`; if (d < -4 || dv > 3 + Math.max(0, d) * .45) return 'Too fast. Press {brake}'; if (d > 14) return 'Hold {gas} and {nitro} to catch up'; return d > 4 ? 'Hold {gas}. The yellow box is just ahead' : 'Good. Stay in the yellow box'; }
     case 5: { if (S[27] < .5) return S[12] > .08 ? 'Front too high. Let go of {gas}' : S[12] < -.08 ? 'Front too low. Hold {gas}' : 'The car is flat. Good';
       const d = dodge(S, Math.max(34, v * 1.6), 9, .3, (S, o) => S[o] === 11 && !S[o + 7] ? 2.9 : 0), left = 630 - z; if (d.way) return `Display ahead. Steer ${turn(d.way)}`; if (z < 447) return Math.abs(x) > 6 ? `Steer ${turn(-x)}, away from the wall` : 'Hold {gas} and {nitro}. Go straight out of the window';
-      if (left < 4) return 'Press {brake} and stop here'; if (v * v / 24 + 5 > left) return 'Press {brake} now'; return v < 9 ? 'Roll closer to the edge. Hold {gas}' : 'Let go of {gas}'; }
+      if (left < 4) return 'Press {brake} and stop here'; if (v * v / 34 + 5 > left) return 'Press {brake} now'; return v < 9 ? 'Roll closer to the edge. Hold {gas}' : 'Let go of {gas}'; }
     default: { const wide = (S, o) => S[o] === 14 ? S[o + 9] + 1.7 : S[o] === 16 ? 8.2 : 0, d = dodge(S, 105, 17, .42, wide);
       if (z > 2300) return Math.abs(x + S[9] * .4) > 2.5 ? `Steer ${turn(-x)} to the ramp` : 'Hold {gas} and {nitro}. Jump';
       if (d.what === 16) return `Submarine coming up ahead. Steer ${turn(d.way)}`; if (d.way && dodge(S, 60, 17, .42, wide).way) return `Hole ahead. Steer ${turn(d.way)}`;
@@ -228,7 +228,7 @@ function goal(S) {
 function hud(S, dt) {
   if ((flashT -= dt) < 0 && prev.fl !== 0) { $('note').className = ''; } if (mode !== 'play') return;
   if ((coachT -= dt) <= 0) { const c = S[2] < 2 ? say(coach(S)) : ''; if (prev.co !== c) { prev.co = c; $('coach').innerHTML = c; coachT = .3; } }
-  const intro = S[2] === 0 || (S[2] === 1 && S[1] < 1.2); if (prev.in !== intro) { prev.in = intro; $('job').className = intro ? 'on' : ''; }
+  const intro = S[2] === 0 || (S[2] === 1 && S[1] < (level ? 1.2 : .1)); if (prev.in !== intro) { prev.in = intro; $('job').className = intro ? 'on' : ''; }
   const [a, b, c] = goal(S); set('g1', a); set('g2', b); set('g3', c); set('spd', String(Math.round(S[8] * 3.6))); set('gear', 'Gear ' + S[15]); bar('hp', S[18] / 100); bar('ni', S[16]); $('hold').style.width = ([1, 4].includes(level) ? S[31] * 100 : 0) + '%';
   if (level === 0) { bar('rv', Math.min(1, S[14])); const wait = S[2] === 0; if (prev.w !== wait) { prev.w = wait; Object.assign($('zone').style, wait ? { left: '55%', width: '27%' } : { left: '80%', width: '19%' }); set('rl', wait ? 'Engine speed. Green is best' : 'Engine speed. Change gear in the green'); } }
   if (S[2] === 0) { const n = Math.ceil(S[4]); if (n !== prev.n) { prev.n = n; set('count', String(n)); snd.beep(0); } } else if (prev.n) { prev.n = 0; set('count', ''); }
