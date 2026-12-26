@@ -49,8 +49,8 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;opacit
 #mir{position:absolute;left:50%;top:16px;transform:translateX(-50%);width:min(300px,42vw);aspect-ratio:2.6;border:3px solid #14191b;border-radius:6px}
 #pad{display:none}.touch #pad{display:block}#pad button{position:absolute;width:74px;height:74px;border-radius:50%;padding:0;background:rgba(16,26,29,.55);font-size:15px;touch-action:none}#pad .dn{background:var(--red)}#pad svg{width:30px;height:30px;stroke-width:3;opacity:1}
 [data-k=left]{left:16px;bottom:22px}[data-k=right]{left:100px;bottom:22px}#pad [data-k=gas]{right:16px;bottom:22px;width:88px;height:88px}[data-k=brake]{right:114px;bottom:22px}[data-k=nitro]{right:20px;bottom:122px}[data-k=act]{right:106px;bottom:112px}
-.touch #dash{right:14px;bottom:auto;top:66px;width:132px;padding:10px 12px}.touch #spd{font-size:54px}.touch #revs{bottom:214px;width:calc(100vw - 32px);max-width:520px}@media(max-width:760px){#mir{top:250px}#coach{top:326px;font-size:17px}#note{top:52%}#goal{max-width:62vw}}
-@media(max-height:480px){#coach{top:140px;font-size:16px}.touch #revs{bottom:14px;width:34vw}.touch #dash label{display:none}.touch #dash .bar{margin-top:5px}}
+.touch #dash{right:14px;bottom:auto;top:66px;width:132px;padding:10px 12px}.touch #spd{font-size:54px}.touch #revs{bottom:214px;width:calc(100vw - 32px);max-width:520px}@media(max-width:760px){#mir{top:250px}#coach{top:326px;font-size:17px}#note{top:52%}#goal{max-width:calc(100vw - 168px)}}
+@media(max-height:480px){#coach{top:140px;font-size:16px}#note{top:54%;font-size:34px}#goal{max-width:max(190px,calc(50vw - 175px))}.touch #revs{bottom:14px;width:34vw}.touch #dash label{display:none}.touch #dash .bar{margin-top:5px}}
 </style>
 <section id="hud"><div id="goal"><div id="g1"></div><div id="g2"></div><div id="g3"></div><div class="bar" style="background:none"><i id="hold"></i></div></div><div id="mir" hidden></div>
 <div id="count" aria-live="assertive"></div><div id="coach"></div><div id="note" role="status"></div><div id="revs" hidden><span id="rl"></span><div class="bar"><div id="zone"></div><i id="rv"></i></div></div>
@@ -73,7 +73,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;opacit
 <section id="how" class="panel" hidden role="dialog" aria-labelledby="ht"><h2 id="ht"></h2><p id="hb" style="font-size:19px;font-weight:600"></p><div id="hx"><ol id="hs"></ol><dl id="hr"></dl></div><div id="hk" aria-label="Controls"></div><div class="row"><button id="begin" class="main">Start</button><button id="swap">Change car</button><button class="tomenu">All jobs</button></div></section>
 <section id="end" class="panel" hidden role="dialog" aria-labelledby="eh"><h2 id="eh"></h2><div id="es"></div><p id="ew" class="say"></p><p id="ed"></p><div class="row"><button id="next" class="main">Next job</button><button id="again">Try again</button><button class="tomenu">All jobs</button></div></section>
 <section id="pause" class="panel" hidden role="dialog" aria-labelledby="ph"><h2 id="ph">Paused</h2><p>Arrows or WASD drive, Space acts, Shift is nitro. R restarts, B turns the music off or on, M mutes all sound.</p><div class="row"><button id="resume" class="main">Resume</button><button id="redo">Restart</button><button id="help">How to play</button><button class="mus">Music on</button><button class="snd">Sound on</button><button class="tomenu">All jobs</button></div></section>
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous" onerror="document.getElementById('load').textContent='The 3D library could not be downloaded. Check your connection or ad blocker, then reload the page.'"></script>
 <script>
 {
 // fast.wasm: the Blood program (core.blood, levels.blood, bots.blood, game.blood), compiled.
@@ -350,6 +350,12 @@ function people(list, cheer = true) {
 function penguins(list) {
   const e = (r, x, y, z, a = 1, b = 1, c = 1) => new T.SphereGeometry(r, 10, 8).scale(a, b, c).translate(x, y, z), flip = d => e(.09, 0, 0, 0, .5, 2.6, 1).rotateZ(d * .35).translate(d * .27, .5, 0);
   many(merge([e(.27, 0, .5, 0, 1, 1.6, .95), e(.17, 0, 1.0, .02), flip(-1), flip(1)]), lively(std('#1b2027', .6), .09), list); many(e(.235, 0, .47, .07, .92, 1.55, .95), lively(std('#f7f7f2', .7), .09), list, false); many(merge([new T.ConeGeometry(.05, .17, 6).rotateX(Math.PI / 2).translate(0, .99, .22), e(.09, -.1, .04, .1, 1, .4, 1.5), e(.09, .1, .04, .1, 1, .4, 1.5)]), lively(std('#f39a2d', .6), .09), list, false);
+}
+
+// Frees what a finished job put on the graphics card, except what other jobs share
+function discard(root) {
+  const keepG = new Set(Object.values(geos)), keepM = new Set([...Object.values(mats), ...Object.values(paints)]), keepT = new Set([sideTex, blobTex]);
+  root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.isSprite && !keepG.has(o.geometry)) o.geometry.dispose(); for (const m of [o.material].flat()) if (m && !keepM.has(m)) { for (const k of ['map', 'emissiveMap']) if (m[k] && !keepT.has(m[k])) m[k].dispose(); m.dispose(); } });
 }
 
 // ── Skies ──────────────────────────────────────────────────────────────────────────────────────
@@ -683,8 +689,8 @@ function setCar(i) { chosen = (i + GARAGE.length) % GARAGE.length; if (hero) her
 function resize() { const w = innerWidth, h = innerHeight; if (w === seenW && h === seenH) return; seenW = w; seenH = h; gl.setPixelRatio(Math.min(devicePixelRatio, sharp)); gl.setSize(w, h, false); post?.size(gl.domElement.width, gl.domElement.height); cam.aspect = w / h; cam.updateProjectionMatrix(); }
 function enter(l) {
   if (l === level) return; level = l; W = WORLDS[l]; seed = 77 + l * 13;
-  if (world) { scene.remove(world); scene.remove(sky3); world.traverse(o => { if (o.isInstancedMesh || (o.geometry && !Object.values(geos).includes(o.geometry))) o.geometry.dispose(); }); }
-  for (const s of slots) { if (s.obj) s.obj.visible = false; s.key = ''; s.obj = null; } for (const k in pool) { pool[k].forEach(o => scene.remove(o)); delete pool[k]; }
+  if (world) { scene.remove(world); scene.remove(sky3); discard(world); discard(sky3); }
+  for (const s of slots) { if (s.obj) s.obj.visible = false; s.key = ''; s.obj = null; } for (const k in pool) { pool[k].forEach(o => { scene.remove(o); discard(o); }); delete pool[k]; }
   buildPath(l, W.len, W.slope || 0); world = new T.Group(); shiny = []; W.build(); scene.add(world);
   const d = new T.Vector3(...W.sun).normalize(); W.dir = d; sky3 = sky(W.sky, d, W.sunC, W.sunSize); if (l === 1) sky3.add(hills('#9a5b5c', 95, 120, 1150)); if (l === 2) sky3.add(hills('#1b3a4c', 330, 140, 1200, -400), hills('#122c3b', 210, 120, 900, -400)); if (l === 6) sky3.add(hills('#b9d9e5', 95, 90, 1200)); if (l === 4) sky3.add(hills('#1f2436', 60, 80, 1200)); if (W.night) sky3.add(starfield(l === 2 ? 500 : 900)); else sky3.add(clouds(...[, ['#ffd9b8', '#c9768a', 7, .7], , ['#ffffff', '#dfeaf0', 8, .95], , ['#ffe9cf', '#dba38a', 7, .75], ['#ffffff', '#d3e4ec', 8, .85]][l])); scene.add(sky3);
   gl.toneMappingExposure = W.exp || 1.12; scene.fog = new T.Fog(W.fog[0], W.fog[1], W.fog[2]); sun.color.set(W.sunC); sun.intensity = W.sunI; hemi.color.set(W.hemi[0]); hemi.groundColor.set(W.hemi[1]); hemi.intensity = W.hemi[2]; head.intensity = W.night ? 3.2 : 0;
@@ -851,9 +857,15 @@ function wire() {
   for (const b of document.querySelectorAll('#pad button')) { const k = b.dataset.k, on = e => { touch[k] = true; if (k === 'act') tapped = true; b.classList.add('dn'); try { b.setPointerCapture(e.pointerId) } catch { } e.preventDefault(); }, off = () => { touch[k] = false; b.classList.remove('dn'); }; b.addEventListener('pointerdown', on); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, off); b.addEventListener('contextmenu', e => e.preventDefault()); }
   addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
 }
-function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; if (window.__hold || mode === 'pause' || document.hidden) return; tickFrame(dt); pace(dt); }
+function frame(now) { requestAnimationFrame(frame); const real = (now - last) / 1000 || .016, dt = Math.min(.05, real); last = now; if (window.__hold || mode === 'pause' || document.hidden) return; tickFrame(dt); pace(real); }
 // Slow computers get a softer picture, not a slower game
-let paceN = 0, paceT = 0; function pace(dt) { paceT += dt; if (++paceN < 90) return; const slowBy = paceT / paceN; paceN = paceT = 0; if (slowBy > .024 && sharp > .8) { sharp = Math.max(.8, Math.min(sharp, devicePixelRatio) * .8); seenW = 0; } }
+// If that does not help, the limit is the screen or battery mode, so the sharp picture comes back
+let paceN = 0, paceT = 0, paceWas = 0, paceSharp = 0, paceDone = false;
+function pace(t) {
+  if (paceDone || t > .5) return; paceT += t; if (++paceN < 90) return; const avg = paceT / paceN; paceN = paceT = 0;
+  if (paceWas && avg > paceWas * .92) { sharp = paceSharp; seenW = 0; paceDone = true; return; } paceWas = 0;
+  if (avg > .024 && sharp > .8) { paceWas = avg; paceSharp = sharp; sharp = Math.max(.8, Math.min(sharp, devicePixelRatio) * .75); seenW = 0; }
+}
 function tickFrame(dt) { resize(); clock += dt; if (mode !== 'brief' && mode !== 'garage') step(dt); draw(dt); if (mode === 'menu' && core.S[2] >= 2) { endT += dt; if (endT > 2) start(picked, 'menu'); } }
 (async () => {
   try { await document.fonts?.load('800 40px "Saira Extra Condensed"'); } catch { }

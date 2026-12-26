@@ -76,8 +76,8 @@ function setCar(i) { chosen = (i + GARAGE.length) % GARAGE.length; if (hero) her
 function resize() { const w = innerWidth, h = innerHeight; if (w === seenW && h === seenH) return; seenW = w; seenH = h; gl.setPixelRatio(Math.min(devicePixelRatio, sharp)); gl.setSize(w, h, false); post?.size(gl.domElement.width, gl.domElement.height); cam.aspect = w / h; cam.updateProjectionMatrix(); }
 function enter(l) {
   if (l === level) return; level = l; W = WORLDS[l]; seed = 77 + l * 13;
-  if (world) { scene.remove(world); scene.remove(sky3); world.traverse(o => { if (o.isInstancedMesh || (o.geometry && !Object.values(geos).includes(o.geometry))) o.geometry.dispose(); }); }
-  for (const s of slots) { if (s.obj) s.obj.visible = false; s.key = ''; s.obj = null; } for (const k in pool) { pool[k].forEach(o => scene.remove(o)); delete pool[k]; }
+  if (world) { scene.remove(world); scene.remove(sky3); discard(world); discard(sky3); }
+  for (const s of slots) { if (s.obj) s.obj.visible = false; s.key = ''; s.obj = null; } for (const k in pool) { pool[k].forEach(o => { scene.remove(o); discard(o); }); delete pool[k]; }
   buildPath(l, W.len, W.slope || 0); world = new T.Group(); shiny = []; W.build(); scene.add(world);
   const d = new T.Vector3(...W.sun).normalize(); W.dir = d; sky3 = sky(W.sky, d, W.sunC, W.sunSize); if (l === 1) sky3.add(hills('#9a5b5c', 95, 120, 1150)); if (l === 2) sky3.add(hills('#1b3a4c', 330, 140, 1200, -400), hills('#122c3b', 210, 120, 900, -400)); if (l === 6) sky3.add(hills('#b9d9e5', 95, 90, 1200)); if (l === 4) sky3.add(hills('#1f2436', 60, 80, 1200)); if (W.night) sky3.add(starfield(l === 2 ? 500 : 900)); else sky3.add(clouds(...[, ['#ffd9b8', '#c9768a', 7, .7], , ['#ffffff', '#dfeaf0', 8, .95], , ['#ffe9cf', '#dba38a', 7, .75], ['#ffffff', '#d3e4ec', 8, .85]][l])); scene.add(sky3);
   gl.toneMappingExposure = W.exp || 1.12; scene.fog = new T.Fog(W.fog[0], W.fog[1], W.fog[2]); sun.color.set(W.sunC); sun.intensity = W.sunI; hemi.color.set(W.hemi[0]); hemi.groundColor.set(W.hemi[1]); hemi.intensity = W.hemi[2]; head.intensity = W.night ? 3.2 : 0;
@@ -244,9 +244,15 @@ function wire() {
   for (const b of document.querySelectorAll('#pad button')) { const k = b.dataset.k, on = e => { touch[k] = true; if (k === 'act') tapped = true; b.classList.add('dn'); try { b.setPointerCapture(e.pointerId) } catch { } e.preventDefault(); }, off = () => { touch[k] = false; b.classList.remove('dn'); }; b.addEventListener('pointerdown', on); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, off); b.addEventListener('contextmenu', e => e.preventDefault()); }
   addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
 }
-function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; if (window.__hold || mode === 'pause' || document.hidden) return; tickFrame(dt); pace(dt); }
+function frame(now) { requestAnimationFrame(frame); const real = (now - last) / 1000 || .016, dt = Math.min(.05, real); last = now; if (window.__hold || mode === 'pause' || document.hidden) return; tickFrame(dt); pace(real); }
 // Slow computers get a softer picture, not a slower game
-let paceN = 0, paceT = 0; function pace(dt) { paceT += dt; if (++paceN < 90) return; const slowBy = paceT / paceN; paceN = paceT = 0; if (slowBy > .024 && sharp > .8) { sharp = Math.max(.8, Math.min(sharp, devicePixelRatio) * .8); seenW = 0; } }
+// If that does not help, the limit is the screen or battery mode, so the sharp picture comes back
+let paceN = 0, paceT = 0, paceWas = 0, paceSharp = 0, paceDone = false;
+function pace(t) {
+  if (paceDone || t > .5) return; paceT += t; if (++paceN < 90) return; const avg = paceT / paceN; paceN = paceT = 0;
+  if (paceWas && avg > paceWas * .92) { sharp = paceSharp; seenW = 0; paceDone = true; return; } paceWas = 0;
+  if (avg > .024 && sharp > .8) { paceWas = avg; paceSharp = sharp; sharp = Math.max(.8, Math.min(sharp, devicePixelRatio) * .75); seenW = 0; }
+}
 function tickFrame(dt) { resize(); clock += dt; if (mode !== 'brief' && mode !== 'garage') step(dt); draw(dt); if (mode === 'menu' && core.S[2] >= 2) { endT += dt; if (endT > 2) start(picked, 'menu'); } }
 (async () => {
   try { await document.fonts?.load('800 40px "Saira Extra Condensed"'); } catch { }

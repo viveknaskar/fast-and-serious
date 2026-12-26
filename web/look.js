@@ -118,6 +118,12 @@ function penguins(list) {
   many(merge([e(.27, 0, .5, 0, 1, 1.6, .95), e(.17, 0, 1.0, .02), flip(-1), flip(1)]), lively(std('#1b2027', .6), .09), list); many(e(.235, 0, .47, .07, .92, 1.55, .95), lively(std('#f7f7f2', .7), .09), list, false); many(merge([new T.ConeGeometry(.05, .17, 6).rotateX(Math.PI / 2).translate(0, .99, .22), e(.09, -.1, .04, .1, 1, .4, 1.5), e(.09, .1, .04, .1, 1, .4, 1.5)]), lively(std('#f39a2d', .6), .09), list, false);
 }
 
+// Frees what a finished job put on the graphics card, except what other jobs share
+function discard(root) {
+  const keepG = new Set(Object.values(geos)), keepM = new Set([...Object.values(mats), ...Object.values(paints)]), keepT = new Set([sideTex, blobTex]);
+  root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.isSprite && !keepG.has(o.geometry)) o.geometry.dispose(); for (const m of [o.material].flat()) if (m && !keepM.has(m)) { for (const k of ['map', 'emissiveMap']) if (m[k] && !keepT.has(m[k])) m[k].dispose(); m.dispose(); } });
+}
+
 // ── Skies ──────────────────────────────────────────────────────────────────────────────────────
 function starfield(n) { const p = []; for (let i = 0; i < n; i++) { const a = R() * 6.283, y = .1 + R() * .9, r = Math.sqrt(1 - y * y); p.push(Math.cos(a) * r * 1400, y * 1400, Math.sin(a) * r * 1400); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); const m = new T.Points(g, new T.PointsMaterial({ color: '#cfe0ff', size: 2.2, sizeAttenuation: false, transparent: true, opacity: .75, fog: false, depthWrite: false })); m.renderOrder = -9; m.frustumCulled = false; m.layers.set(1); return m; } // layer 1: seen by the main camera, not by reflections
 function clouds(color, shade, n, opacity) {

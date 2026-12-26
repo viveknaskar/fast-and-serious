@@ -45,8 +45,8 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;opacit
 #mir{position:absolute;left:50%;top:16px;transform:translateX(-50%);width:min(300px,42vw);aspect-ratio:2.6;border:3px solid #14191b;border-radius:6px}
 #pad{display:none}.touch #pad{display:block}#pad button{position:absolute;width:74px;height:74px;border-radius:50%;padding:0;background:rgba(16,26,29,.55);font-size:15px;touch-action:none}#pad .dn{background:var(--red)}#pad svg{width:30px;height:30px;stroke-width:3;opacity:1}
 [data-k=left]{left:16px;bottom:22px}[data-k=right]{left:100px;bottom:22px}#pad [data-k=gas]{right:16px;bottom:22px;width:88px;height:88px}[data-k=brake]{right:114px;bottom:22px}[data-k=nitro]{right:20px;bottom:122px}[data-k=act]{right:106px;bottom:112px}
-.touch #dash{right:14px;bottom:auto;top:66px;width:132px;padding:10px 12px}.touch #spd{font-size:54px}.touch #revs{bottom:214px;width:calc(100vw - 32px);max-width:520px}@media(max-width:760px){#mir{top:250px}#coach{top:326px;font-size:17px}#note{top:52%}#goal{max-width:62vw}}
-@media(max-height:480px){#coach{top:140px;font-size:16px}.touch #revs{bottom:14px;width:34vw}.touch #dash label{display:none}.touch #dash .bar{margin-top:5px}}
+.touch #dash{right:14px;bottom:auto;top:66px;width:132px;padding:10px 12px}.touch #spd{font-size:54px}.touch #revs{bottom:214px;width:calc(100vw - 32px);max-width:520px}@media(max-width:760px){#mir{top:250px}#coach{top:326px;font-size:17px}#note{top:52%}#goal{max-width:calc(100vw - 168px)}}
+@media(max-height:480px){#coach{top:140px;font-size:16px}#note{top:54%;font-size:34px}#goal{max-width:max(190px,calc(50vw - 175px))}.touch #revs{bottom:14px;width:34vw}.touch #dash label{display:none}.touch #dash .bar{margin-top:5px}}
 </style>
 <section id="hud"><div id="goal"><div id="g1"></div><div id="g2"></div><div id="g3"></div><div class="bar" style="background:none"><i id="hold"></i></div></div><div id="mir" hidden></div>
 <div id="count" aria-live="assertive"></div><div id="coach"></div><div id="note" role="status"></div><div id="revs" hidden><span id="rl"></span><div class="bar"><div id="zone"></div><i id="rv"></i></div></div>
@@ -69,7 +69,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;opacit
 <section id="how" class="panel" hidden role="dialog" aria-labelledby="ht"><h2 id="ht"></h2><p id="hb" style="font-size:19px;font-weight:600"></p><div id="hx"><ol id="hs"></ol><dl id="hr"></dl></div><div id="hk" aria-label="Controls"></div><div class="row"><button id="begin" class="main">Start</button><button id="swap">Change car</button><button class="tomenu">All jobs</button></div></section>
 <section id="end" class="panel" hidden role="dialog" aria-labelledby="eh"><h2 id="eh"></h2><div id="es"></div><p id="ew" class="say"></p><p id="ed"></p><div class="row"><button id="next" class="main">Next job</button><button id="again">Try again</button><button class="tomenu">All jobs</button></div></section>
 <section id="pause" class="panel" hidden role="dialog" aria-labelledby="ph"><h2 id="ph">Paused</h2><p>Arrows or WASD drive, Space acts, Shift is nitro. R restarts, B turns the music off or on, M mutes all sound.</p><div class="row"><button id="resume" class="main">Resume</button><button id="redo">Restart</button><button id="help">How to play</button><button class="mus">Music on</button><button class="snd">Sound on</button><button class="tomenu">All jobs</button></div></section>
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous" onerror="document.getElementById('load').textContent='The 3D library could not be downloaded. Check your connection or ad blocker, then reload the page.'"></script>
 <script>
 /*SCRIPT*/
 </script></body></html>
