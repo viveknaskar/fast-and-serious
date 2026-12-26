@@ -1,0 +1,20 @@
+/// The five cars a player can pick. Numbers are multipliers on a job's own tuning.
+namespace fast
+
+pub const CARS: u64 = 5
+// Order: muscle, coupe, hatchback, sedan, pickup
+pub const CAR_TOP: [f64; 5] = [1.0, 1.06, 0.97, 1.0, 0.98]
+pub const CAR_PULL: [f64; 5] = [1.1, 1.0, 0.98, 1.02, 1.0]
+pub const CAR_GRIP: [f64; 5] = [0.94, 1.0, 1.2, 1.08, 0.96]
+/// Damage taken. Lower is tougher.
+pub const CAR_HARM: [f64; 5] = [1.0, 1.1, 1.1, 0.88, 0.65]
+
+pub fn car_of(s: [f64]) -> u64 {
+    let c = s[CAR].to_u64()
+    if c < CARS { c } else { 0 }
+}
+
+/// A job's tuning, adjusted for the chosen car.
+pub fn fitted(t: Tune, c: u64) -> Tune {
+    Tune { top: t.top * CAR_TOP[c], accel: t.accel * CAR_PULL[c], lat: t.lat * (0.6 + 0.4 * CAR_GRIP[c]), grip: t.grip * CAR_GRIP[c], half: t.half }
+}

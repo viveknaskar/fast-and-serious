@@ -1,0 +1,267 @@
+/// Fast & Serious: shared state, car physics and helpers.
+///
+/// The whole game lives in one flat `[f64]` that the page allocates. Slots 0..64 are the header,
+/// then 48 entities of 12 fields. Positions are road-relative: `x` is metres right of the centre
+/// line, `z` is metres along the road. The page bends the road with `curve`.
+namespace fast
+
+pub const HEAD: u64 = 64
+pub const FIELDS: u64 = 12
+pub const ENTS: u64 = 48
+pub const LEN: u64 = 640
+
+// Header slots
+pub const LEVEL: u64 = 0
+pub const TIME: u64 = 1
+pub const STATUS: u64 = 2
+pub const REASON: u64 = 3
+pub const COUNT: u64 = 4
+pub const PX: u64 = 5
+pub const PY: u64 = 6
+pub const PZ: u64 = 7
+pub const SPEED: u64 = 8
+pub const VX: u64 = 9
+pub const VY: u64 = 10
+pub const YAW: u64 = 11
+pub const PITCH: u64 = 12
+pub const RPM: u64 = 14
+pub const GEAR: u64 = 15
+pub const NITRO: u64 = 16
+pub const BOOST: u64 = 17
+pub const HEALTH: u64 = 18
+pub const PROGRESS: u64 = 19
+pub const GOAL_A: u64 = 20
+pub const GOAL_B: u64 = 21
+pub const EVENTS: u64 = 22
+pub const EVX: u64 = 23
+pub const EVZ: u64 = 24
+pub const SEED: u64 = 26
+pub const GROUND: u64 = 27
+pub const STARS: u64 = 28
+pub const DRIFT: u64 = 30
+pub const HOLD: u64 = 31
+pub const PREV_ACT: u64 = 32
+pub const SAFE_T: u64 = 33
+pub const T1: u64 = 34
+pub const T2: u64 = 35
+pub const T3: u64 = 36
+pub const NOTE: u64 = 37
+pub const COMBO: u64 = 38
+pub const PHASE: u64 = 39
+pub const NEXT_Z: u64 = 40
+pub const TIME_LEFT: u64 = 41
+pub const CAR: u64 = 42
+
+// Entity fields
+pub const TYPE: u64 = 0
+pub const EX: u64 = 1
+pub const EY: u64 = 2
+pub const EZ: u64 = 3
+pub const EVXF: u64 = 4
+pub const EVZF: u64 = 5
+pub const EYAW: u64 = 6
+pub const STATE: u64 = 7
+pub const TIMER: u64 = 8
+pub const A: u64 = 9
+pub const B: u64 = 10
+
+// Entity types
+pub const RIVAL: f64 = 1.0
+pub const TRAFFIC: f64 = 2.0
+pub const TRUCK: f64 = 3.0
+pub const BARREL: f64 = 4.0
+pub const COP: f64 = 5.0
+pub const SAFE: f64 = 6.0
+pub const PLANE: f64 = 8.0
+pub const JEEP: f64 = 9.0
+pub const CRATE: f64 = 10.0
+pub const PILLAR: f64 = 11.0
+pub const BOTTLE: f64 = 12.0
+pub const TORPEDO: f64 = 13.0
+pub const HOLE: f64 = 14.0
+pub const SUB: f64 = 15.0
+pub const BREACH: f64 = 16.0
+
+// Event bits
+pub const EV_GOOD: u64 = 1
+pub const EV_BAD: u64 = 2
+pub const EV_CRASH: u64 = 4
+pub const EV_GRAB: u64 = 8
+pub const EV_SMASH: u64 = 16
+pub const EV_LAND: u64 = 32
+pub const EV_NITRO: u64 = 64
+pub const EV_BOOM: u64 = 128
+pub const EV_LOSE: u64 = 256
+pub const EV_WIN: u64 = 512
+pub const EV_JUMP: u64 = 1024
+pub const EV_PICK: u64 = 2048
+pub const EV_GO: u64 = 4096
+pub const EV_WHIP: u64 = 8192
+
+/// What the driver is doing this step.
+@derive(Copy)
+pub struct Input {
+    steer: f64
+    gas: f64
+    brake: f64
+    act: bool
+    nitro: bool
+}
+
+/// How a car handles on one level.
+@derive(Copy)
+pub struct Tune {
+    top: f64
+    accel: f64
+    lat: f64
+    grip: f64
+    half: f64
+}
+
+pub fn ei(i: u64, f: u64) -> u64 { HEAD + i * FIELDS + f }
+pub fn clampf(v: f64, lo: f64, hi: f64) -> f64 { if v < lo { lo } else if v > hi { hi } else { v } }
+pub fn absf(v: f64) -> f64 { if v < 0.0 { 0.0 - v } else { v } }
+pub fn signf(v: f64) -> f64 { if v < 0.0 { -1.0 } else { 1.0 } }
+/// Moves `v` toward `goal` by at most `step`.
+pub fn toward(v: f64, goal: f64, step: f64) -> f64 {
+    if absf(goal - v) <= step { goal } else if goal > v { v + step } else { v - step }
+}
+/// A smooth 0..1..0 hump over u in 0..1.
+pub fn hump(u: f64) -> f64 {
+    if u <= 0.0 || u >= 1.0 { return 0.0 }
+    let w = 4.0 * u * (1.0 - u)
+    w * w * (3.0 - 2.0 * w)
+}
+
+/// Park-Miller random in 0..1. The seed lives in the buffer, so a run can be replayed exactly.
+pub fn rnd(mut s: [f64]) -> f64 {
+    let n = (s[SEED].to_u64() * 16807) % 2147483647
+    s[SEED] = n.to_f64()
+    n.to_f64() / 2147483647.0
+}
+
+pub fn emit(mut s: [f64], bit: u64, x: f64, z: f64) {
+    s[EVENTS] = (s[EVENTS].to_u64() | bit).to_f64()
+    s[EVX] = x
+    s[EVZ] = z
+}
+
+pub fn finish(mut s: [f64], won: bool, reason: f64, stars: f64) {
+    if s[STATUS] != 1.0 { return }
+    s[STATUS] = if won { 2.0 } else { 3.0 }
+    s[REASON] = reason
+    s[STARS] = if won { clampf(stars, 1.0, 3.0) } else { 0.0 }
+    let x = s[PX]
+    let z = s[PZ]
+    emit(mut s, if won { EV_WIN } else { EV_LOSE }, x, z)
+}
+
+/// Damage with a short grace period, so one crash is one hit.
+pub fn hurt(mut s: [f64], dmg: f64, keep: f64) {
+    if s[SAFE_T] > 0.0 { return }
+    s[SAFE_T] = 0.8
+    s[HEALTH] -= dmg * CAR_HARM[car_of(s)]
+    s[SPEED] *= keep
+    let x = s[PX]
+    let z = s[PZ]
+    emit(mut s, EV_CRASH, x, z)
+    if s[HEALTH] <= 0.0 {
+        s[HEALTH] = 0.0
+        finish(mut s, false, 1.0, 0.0)
+    }
+}
+
+/// Slots 0..4 belong to the level; everything else is spawned from 4 up.
+pub fn spawn(mut s: [f64], kind: f64, x: f64, z: f64, vz: f64) -> u64 {
+    let slot = ENTS - 1
+    for i in 4..ENTS {
+        if s[ei(i, TYPE)] == 0.0 {
+            slot = i
+            break
+        }
+    }
+    put(mut s, slot, kind, x, z, vz)
+    slot
+}
+
+pub fn put(mut s: [f64], i: u64, kind: f64, x: f64, z: f64, vz: f64) {
+    for f in 0..FIELDS { s[ei(i, f)] = 0.0 }
+    s[ei(i, TYPE)] = kind
+    s[ei(i, EX)] = x
+    s[ei(i, EZ)] = z
+    s[ei(i, EVZF)] = vz
+}
+
+pub fn near(s: [f64], i: u64, dx: f64, dz: f64) -> bool {
+    absf(s[ei(i, EX)] - s[PX]) < dx && absf(s[ei(i, EZ)] - s[PZ]) < dz
+}
+
+pub fn stars3(v: f64, two: f64, three: f64) -> f64 { if v >= three { 3.0 } else if v >= two { 2.0 } else { 1.0 } }
+
+/// The arcade car used by every level except the drag strip. `k` is road curvature here.
+pub fn drive(mut s: [f64], c: Input, t: Tune, k: f64, dt: f64) {
+    let v = s[SPEED]
+    let boosting = c.nitro && s[NITRO] > (if s[BOOST] > 0.5 { 0.01 } else { 0.12 }) && s[GROUND] > 0.5
+    if boosting && s[BOOST] == 0.0 {
+        let x = s[PX]
+        let z = s[PZ]
+        emit(mut s, EV_NITRO, x, z)
+    }
+    s[BOOST] = if boosting { 1.0 } else { 0.0 }
+    s[NITRO] = clampf(s[NITRO] + (if boosting { -0.36 } else { 0.035 }) * dt, 0.0, 1.0)
+    if s[GROUND] > 0.5 {
+        let top = t.top * (if boosting { 1.28 } else { 1.0 })
+        let push = if v < top { t.accel * (1.0 - v / top) * c.gas + (if boosting { 9.0 } else { 0.0 }) } else { (top - v) * 0.8 }
+        v += push * dt
+        v -= c.brake * 15.0 * dt
+        if c.gas < 0.1 { v -= 1.6 * dt }
+        v = if v < 0.0 { 0.0 } else { v }
+        let bite = clampf(v / 14.0, 0.0, 1.0)
+        // Sliding buys sideways grip and costs a little speed.
+        let sliding = absf(s[DRIFT])
+        let want = c.steer * t.lat * bite * (1.0 + sliding * 1.15)
+        s[VX] += (want - s[VX]) * clampf(t.grip * dt, 0.0, 1.0)
+        let slip = k * v * v * 0.36
+        s[PX] += (s[VX] - slip) * dt
+        v -= sliding * 2.4 * dt
+    } else {
+        s[PX] += s[VX] * dt
+    }
+    s[SPEED] = v
+    s[PZ] += v * dt
+    let aim = (if v > 1.0 { clampf(s[VX] / (v + 6.0), -0.5, 0.5) } else { 0.0 }) + s[DRIFT]
+    s[YAW] += (aim - s[YAW]) * clampf(9.0 * dt, 0.0, 1.0)
+    s[SAFE_T] = clampf(s[SAFE_T] - dt, 0.0, 9.0)
+    s[RPM] = clampf(0.25 + 0.7 * (v % 14.0) / 14.0, 0.0, 1.0)
+    s[GEAR] = clampf(1.0 + (v / 14.0).to_u64().to_f64(), 1.0, 6.0)
+}
+
+/// Keeps the car between walls. Returns true on a hard hit.
+pub fn walls(mut s: [f64], half: f64, dmg: f64) -> bool {
+    let lim = half - 1.0
+    if absf(s[PX]) <= lim { return false }
+    let side = signf(s[PX])
+    s[PX] = side * lim
+    let hard = s[VX] * side > 1.5 || s[SAFE_T] <= 0.0
+    s[VX] = side * -2.5
+    if hard && dmg > 0.0 && s[SAFE_T] <= 0.0 {
+        hurt(mut s, dmg, 0.78)
+        return true
+    }
+    false
+}
+
+/// Nitro bottles are the same on every level.
+pub fn bottles(mut s: [f64]) {
+    for i in 4..ENTS {
+        if s[ei(i, TYPE)] == BOTTLE {
+            if near(s, i, 1.9, 2.6) {
+                s[NITRO] = clampf(s[NITRO] + 0.5, 0.0, 1.0)
+                let x = s[ei(i, EX)]
+                let z = s[ei(i, EZ)]
+                emit(mut s, EV_PICK, x, z)
+                s[ei(i, TYPE)] = 0.0
+            } else if s[ei(i, EZ)] < s[PZ] - 30.0 { s[ei(i, TYPE)] = 0.0 }
+        }
+    }
+}

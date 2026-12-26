@@ -1,0 +1,817 @@
+/// The seven jobs. Each has `setup_*` and `step_*`; `fast.step` picks one.
+namespace fast
+
+pub const TOPS: [f64; 6] = [19.0, 31.0, 44.0, 57.0, 70.0, 84.0]
+pub const PULL: [f64; 6] = [15.0, 12.0, 9.6, 7.6, 6.0, 4.6]
+/// Corner strength for each 130 m of the mountain. Positive bends right.
+pub const BENDS: [f64; 20] = [0.0, 0.017, -0.019, 0.021, -0.016, 0.0, 0.023, -0.023, 0.018, -0.021, 0.024, 0.0, -0.022, 0.024, -0.019, 0.021, -0.024, 0.017, -0.012, 0.0]
+
+/// Road length in metres.
+pub fn length(level: u64) -> f64 {
+    match level {
+        0 => 402.0,
+        1 => 6000.0,
+        2 => 2600.0,
+        3 => 2400.0,
+        4 => 6000.0,
+        5 => 640.0,
+        _ => 2600.0,
+    }
+}
+
+/// Road curvature (1 / radius) at `z`.
+pub fn curve(level: u64, z: f64) -> f64 {
+    if z < 0.0 { return 0.0 }
+    if level == 2 {
+        let i = (z / 130.0).to_u64()
+        if i >= 20 { return 0.0 }
+        return BENDS[i] * hump(z / 130.0 - i.to_f64())
+    }
+    if level == 1 || level == 3 {
+        let span = if level == 1 { 340.0 } else { 260.0 }
+        let i = (z / span).to_u64()
+        let u = z / span - i.to_f64()
+        let side = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let size = if i % 3 == 0 { 0.0 } else if level == 1 { 0.0016 } else { 0.0032 }
+        return side * size * hump(u)
+    }
+    0.0
+}
+
+pub fn tune(level: u64) -> Tune {
+    match level {
+        1 => Tune { top: 50.0, accel: 13.0, lat: 9.5, grip: 7.0, half: 8.0 },
+        2 => Tune { top: 40.0, accel: 13.0, lat: 6.6, grip: 6.0, half: 6.2 },
+        3 => Tune { top: 43.0, accel: 11.0, lat: 10.0, grip: 6.0, half: 10.0 },
+        4 => Tune { top: 74.0, accel: 15.0, lat: 13.0, grip: 5.5, half: 24.0 },
+        5 => Tune { top: 54.0, accel: 13.5, lat: 9.0, grip: 7.0, half: 9.0 },
+        _ => Tune { top: 58.0, accel: 11.0, lat: 16.0, grip: 2.7, half: 17.0 },
+    }
+}
+
+// ── 0. The quarter mile ──────────────────────────────────────────────────────────────────────
+
+pub fn setup_drag(mut s: [f64]) {
+    s[PX] = -3.0
+    s[GEAR] = 1.0
+    put(mut s, 0, RIVAL, 3.0, 0.0, 0.0)
+}
+
+/// Revving on the line: holding the gas for the whole countdown lands in the green.
+pub fn rev_drag(mut s: [f64], c: Input, dt: f64) {
+    s[RPM] = clampf(s[RPM] + (if c.gas > 0.5 { 0.22 } else { -0.5 }) * dt, 0.1, 1.0)
+}
+
+pub fn launch_drag(mut s: [f64]) {
+    let r = s[RPM]
+    let x = s[PX]
+    if r >= 0.55 && r <= 0.82 {
+        s[SPEED] = 5.0
+        s[NOTE] = 1.0
+        s[GOAL_A] += 1.0
+        emit(mut s, EV_GOOD, x, 0.0)
+    } else if r > 0.82 {
+        // Wheelspin
+        s[T1] = 0.9
+        s[NOTE] = 2.0
+        emit(mut s, EV_BAD, x, 0.0)
+    } else { s[NOTE] = 3.0 }
+}
+
+pub fn step_drag(mut s: [f64], c: Input, dt: f64) {
+    let g = (s[GEAR] - 1.0).to_u64()
+    let v = s[SPEED]
+    let r = v / TOPS[g]
+    s[T1] = clampf(s[T1] - dt, 0.0, 9.0)
+    s[T2] = clampf(s[T2] - dt, 0.0, 9.0)
+    let press = c.act && s[PREV_ACT] < 0.5
+    if press && g < 5 && s[T2] <= 0.0 {
+        let x = s[PX]
+        let z = s[PZ]
+        s[T2] = 0.18
+        s[GEAR] += 1.0
+        if r >= 0.8 && r < 0.99 {
+            s[NOTE] = 4.0
+            s[GOAL_A] += 1.0
+            v += 1.3
+            emit(mut s, EV_GOOD, x, z)
+        } else {
+            // A late shift already lost time on the limiter; only an early one bogs the engine
+            s[NOTE] = if r < 0.8 { 5.0 } else { 6.0 }
+            if r < 0.8 { s[T1] = 0.35 }
+            emit(mut s, EV_BAD, x, z)
+        }
+    }
+    let gear = (s[GEAR] - 1.0).to_u64()
+    let rr = v / TOPS[gear]
+    // Torque: weak when bogged, strong near the top, nothing on the limiter.
+    let torque = if rr >= 1.0 { -0.12 } else if rr < 0.45 { 0.55 + rr * 0.6 } else { 0.85 + 0.15 * hump((rr - 0.4) / 0.9) }
+    let hobble = if s[T1] > 0.0 { 0.35 } else if s[T2] > 0.0 { 0.2 } else { 1.0 }
+    let boosting = c.nitro && s[NITRO] > 0.01 && c.gas > 0.1
+    if boosting && s[BOOST] == 0.0 {
+        let x = s[PX]
+        let z = s[PZ]
+        emit(mut s, EV_NITRO, x, z)
+    }
+    s[BOOST] = if boosting { 1.0 } else { 0.0 }
+    if boosting { s[NITRO] = clampf(s[NITRO] - 0.45 * dt, 0.0, 1.0) }
+    let kick = if boosting && rr < 1.0 { 5.5 } else { 0.0 }
+    v += ((PULL[gear] * CAR_PULL[car_of(s)] * torque + kick) * c.gas * hobble - c.brake * 16.0 - (1.0 - c.gas) * 2.0) * dt
+    v = if v < 0.0 { 0.0 } else { v }
+    s[SPEED] = v
+    s[PZ] += v * dt
+    s[RPM] = clampf(v / TOPS[gear], 0.08, 1.03)
+    s[PX] = clampf(s[PX] + c.steer * 2.0 * dt * clampf(v / 20.0, 0.0, 1.0), -5.6, -1.4)
+    // The rival never misses a shift, but has no nitro.
+    let rv = s[ei(0, EVZF)]
+    rv += (if s[TIME] < 0.22 { 0.0 } else { 17.6 * (1.0 - rv / 88.0) }) * dt
+    s[ei(0, EVZF)] = rv
+    s[ei(0, EZ)] += rv * dt
+    s[GOAL_B] = s[PZ] - s[ei(0, EZ)]
+    let fin = length(0)
+    if s[PZ] >= fin && s[PZ] >= s[ei(0, EZ)] {
+        let good = s[GOAL_A]
+        finish(mut s, true, 0.0, stars3(good, 4.0, 5.0))
+    } else if s[ei(0, EZ)] >= fin { finish(mut s, false, 2.0, 0.0) }
+}
+
+// ── 1. The truck job ─────────────────────────────────────────────────────────────────────────
+
+pub const CRATES: f64 = 5.0
+
+pub fn setup_truck(mut s: [f64]) {
+    s[SPEED] = 28.0
+    s[PX] = 2.0
+    s[TIME_LEFT] = 85.0
+    put(mut s, 0, TRUCK, -2.0, 70.0, 30.0)
+    s[ei(0, A)] = -2.0
+    s[ei(0, TIMER)] = 6.0
+    s[NEXT_Z] = 150.0
+    s[T1] = 3.0
+}
+
+pub fn step_truck(mut s: [f64], c: Input, dt: f64) {
+    let _ = walls(mut s, 8.0, 7.0)
+    s[TIME_LEFT] -= dt
+    let done = s[GOAL_A]
+    // The driver changes lane more often as he loses cargo.
+    s[ei(0, TIMER)] -= dt
+    if s[ei(0, TIMER)] <= 0.0 {
+        let lane = (rnd(mut s) * 4.0).to_u64()
+        s[ei(0, A)] = -6.0 + lane.to_f64() * 4.0
+        s[ei(0, TIMER)] = 6.0 - done * 0.45 + rnd(mut s) * 2.0
+    }
+    let tx = toward(s[ei(0, EX)], s[ei(0, A)], 2.6 * dt)
+    s[ei(0, EYAW)] = (tx - s[ei(0, EX)]) / dt * 0.03
+    s[ei(0, EX)] = tx
+    let goal = 31.0 + done * 1.2 + (if s[TIME] % 14.0 > 10.0 { 4.0 } else { 0.0 })
+    s[ei(0, EVZF)] = toward(s[ei(0, EVZF)], goal, 2.0 * dt)
+    s[ei(0, EZ)] += s[ei(0, EVZF)] * dt
+    let rear = s[ei(0, EZ)]
+    let gap = rear - (s[PZ] + 2.2)
+    let dx = absf(tx - s[PX])
+    // Bumper, then flanks
+    if dx < 2.1 && gap < 0.3 && gap > -4.0 {
+        s[PZ] = rear - 2.6
+        s[SPEED] = s[ei(0, EVZF)] - 5.0
+        s[HOLD] = 0.0
+        hurt(mut s, 14.0, 1.0)
+    } else if dx < 2.3 && gap <= -4.0 && gap > -20.0 {
+        s[PX] = clampf(tx + signf(s[PX] - tx) * 2.4, -7.0, 7.0)
+        s[VX] = 0.0
+        hurt(mut s, 8.0, 0.9)
+        if absf(tx - s[PX]) < 2.3 { s[PZ] -= 14.0 * dt }
+    }
+    // Hold station behind the doors and the crew passes a crate across.
+    if dx < 1.7 && gap > 0.3 && gap < 11.0 {
+        s[HOLD] += dt / 2.0
+        if s[HOLD] >= 1.0 {
+            s[HOLD] = 0.0
+            s[GOAL_A] += 1.0
+            // Losing cargo makes him swerve at once
+            s[ei(0, TIMER)] = clampf(s[ei(0, TIMER)], 0.0, 0.6)
+            emit(mut s, EV_GRAB, tx, rear)
+            if s[GOAL_A] >= CRATES {
+                let t = s[TIME_LEFT]
+                finish(mut s, true, 0.0, stars3(t, 25.0, 50.0))
+            }
+        }
+    } else { s[HOLD] = clampf(s[HOLD] - dt * 0.35, 0.0, 1.0) }
+    // Barrels off the back
+    s[T1] -= dt
+    if s[T1] <= 0.0 {
+        s[T1] = 3.4 - done * 0.3
+        if gap < 60.0 && gap > 0.0 {
+            // Up close there is no time to react, so those barrels bounce out to the sides
+            let r = rnd(mut s) * 2.4 - 1.2
+            let off = if gap < 16.0 { signf(r) * 2.0 } else { r }
+            let i = spawn(mut s, BARREL, tx + off, rear - 1.0, 15.0)
+            s[ei(i, EVXF)] = off * (if gap < 16.0 { 2.6 } else { 1.2 })
+            s[ei(i, EY)] = 1.4
+        }
+    }
+    // Traffic, never spawned in the truck's lane
+    if s[PZ] + 260.0 > s[NEXT_Z] {
+        let lane = (rnd(mut s) * 4.0).to_u64().to_f64() * 4.0 - 6.0
+        let z = s[NEXT_Z]
+        if absf(lane - s[ei(0, EX)]) > 3.0 && absf(lane - s[ei(0, A)]) > 3.0 {
+            let i = spawn(mut s, TRAFFIC, lane, z, 19.0)
+            s[ei(i, B)] = (rnd(mut s) * 5.0).to_u64().to_f64()
+            s[ei(i, A)] = lane
+        }
+        if rnd(mut s) < 0.16 {
+            let _ = spawn(mut s, BOTTLE, lane, z + 22.0, 0.0)
+        }
+        s[NEXT_Z] = z + 34.0 + rnd(mut s) * 30.0
+    }
+    for i in 4..ENTS {
+        let kind = s[ei(i, TYPE)]
+        if kind == BARREL || kind == TRAFFIC {
+            s[ei(i, EZ)] += s[ei(i, EVZF)] * dt
+            if kind == BARREL {
+                s[ei(i, EX)] += s[ei(i, EVXF)] * dt
+                s[ei(i, EY)] = clampf(s[ei(i, EY)] - 3.0 * dt, 0.0, 2.0)
+                if near(s, i, 1.4, 2.4) {
+                    s[ei(i, TYPE)] = 0.0
+                    hurt(mut s, 12.0, 0.8)
+                }
+            } else {
+                // Other drivers get out of the truck's way
+                let dz = s[ei(i, EZ)] - rear
+                if dz > -4.0 && dz < 70.0 && absf(s[ei(i, EX)] - s[ei(0, A)]) < 3.2 {
+                    let a = s[ei(0, A)]
+                    s[ei(i, A)] = if a > 0.0 { a - 4.0 } else { a + 4.0 }
+                }
+                s[ei(i, EX)] = toward(s[ei(i, EX)], s[ei(i, A)], 4.5 * dt)
+                if near(s, i, 1.8, 4.2) && s[SAFE_T] <= 0.0 {
+                    hurt(mut s, 15.0, 0.68)
+                    s[ei(i, EVZF)] += 9.0
+                }
+            }
+            if s[ei(i, EZ)] < s[PZ] - 40.0 { s[ei(i, TYPE)] = 0.0 }
+        }
+    }
+    s[PROGRESS] = s[GOAL_A] / CRATES
+    if s[TIME_LEFT] <= 0.0 { finish(mut s, false, 3.0, 0.0) }
+    if gap > 320.0 { finish(mut s, false, 4.0, 0.0) }
+}
+
+// ── 2. The mountain ──────────────────────────────────────────────────────────────────────────
+
+pub const DRIFT_GOAL: f64 = 6000.0
+
+pub fn setup_drift(mut s: [f64]) {
+    s[SPEED] = 12.0
+    s[TIME_LEFT] = 105.0
+    s[COMBO] = 1.0
+    for n in 1..8 {
+        let _ = spawn(mut s, BOTTLE, rnd(mut s) * 6.0 - 3.0, n.to_f64() * 325.0 + 8.0, 0.0)
+    }
+}
+
+/// Runs before the car moves: holding the handbrake while steering breaks the rear loose.
+pub fn slide(mut s: [f64], c: Input, dt: f64) {
+    let on = c.act && absf(c.steer) > 0.15 && s[SPEED] > 11.0
+    s[DRIFT] += ((if on { c.steer * 0.72 } else { 0.0 }) - s[DRIFT]) * clampf((if on { 5.0 } else { 6.5 }) * dt, 0.0, 1.0)
+}
+
+pub fn step_drift(mut s: [f64], _c: Input, dt: f64) {
+    s[TIME_LEFT] -= dt
+    let k = curve(2, s[PZ])
+    let d = s[DRIFT]
+    // Points only for sliding into a corner, so weaving on the straights earns nothing.
+    if absf(d) > 0.2 && d * k > 0.0 && absf(k) > 0.003 {
+        s[HOLD] += absf(d) * s[SPEED] * s[COMBO] * 9.0 * dt
+        s[T1] = 1.1
+        s[COMBO] = clampf(s[COMBO] + dt * 0.28, 1.0, 4.0)
+    } else {
+        s[T1] -= dt
+        if s[T1] <= 0.0 && s[HOLD] > 0.0 {
+            s[GOAL_A] += s[HOLD]
+            s[HOLD] = 0.0
+            let x = s[PX]
+            let z = s[PZ]
+            emit(mut s, EV_GRAB, x, z)
+        }
+    }
+    if walls(mut s, 6.2, 11.0) {
+        s[HOLD] = 0.0
+        s[COMBO] = 1.0
+        s[DRIFT] = 0.0
+    }
+    let fin = length(2)
+    s[PROGRESS] = clampf(s[PZ] / fin, 0.0, 1.0)
+    if s[PZ] >= fin {
+        s[GOAL_A] += s[HOLD]
+        s[HOLD] = 0.0
+        let pts = s[GOAL_A]
+        if pts >= DRIFT_GOAL { finish(mut s, true, 0.0, stars3(pts, 10000.0, 14000.0)) } else { finish(mut s, false, 5.0, 0.0) }
+    } else if s[TIME_LEFT] <= 0.0 { finish(mut s, false, 3.0, 0.0) }
+}
+
+// ── 3. The safe ──────────────────────────────────────────────────────────────────────────────
+
+pub const ROPE: f64 = 8.5
+pub const COPS_GOAL: f64 = 12.0
+
+pub fn setup_safe(mut s: [f64]) {
+    s[SPEED] = 16.0
+    put(mut s, 0, SAFE, 0.0, -9.0, 16.0)
+    s[NEXT_Z] = 220.0
+    s[T1] = 2.0
+}
+
+pub fn wreck(mut s: [f64], i: u64) {
+    s[ei(i, STATE)] = 9.0
+    s[ei(i, TIMER)] = 2.6
+    let side = s[ei(i, EX)] - s[ei(0, EX)]
+    s[ei(i, EVXF)] = signf(side) * 9.0 + s[ei(0, EVXF)] * 0.5
+    s[ei(i, A)] = 8.0
+    s[GOAL_A] += 1.0
+    let x = s[ei(i, EX)]
+    let z = s[ei(i, EZ)]
+    emit(mut s, EV_SMASH, x, z)
+}
+
+pub fn step_safe(mut s: [f64], c: Input, dt: f64) {
+    let _ = walls(mut s, 10.0, 6.0)
+    // The safe is a heavy puck on a cable.
+    s[T2] = clampf(s[T2] - dt, 0.0, 9.0)
+    if c.act && s[PREV_ACT] < 0.5 && s[T2] <= 0.0 {
+        let way = if absf(c.steer) > 0.1 { signf(c.steer) } else if s[ei(0, EX)] > s[PX] { -1.0 } else { 1.0 }
+        s[ei(0, EVXF)] += way * 17.0
+        s[T2] = 1.1
+        let x = s[ei(0, EX)]
+        let z = s[ei(0, EZ)]
+        emit(mut s, EV_WHIP, x, z)
+    }
+    let vx = s[ei(0, EVXF)]
+    let vz = s[ei(0, EVZF)]
+    vx -= vx * 0.9 * dt
+    vz -= clampf(vz, -6.0, 6.0) * dt
+    let bx = s[ei(0, EX)] + vx * dt
+    let bz = s[ei(0, EZ)] + vz * dt
+    let hx = s[PX]
+    let hz = s[PZ] - 2.2
+    let ox = bx - hx
+    let oz = bz - hz
+    let d = std.f64.sqrt(ox * ox + oz * oz)
+    if d > ROPE {
+        let nx = ox / d
+        let nz = oz / d
+        bx = hx + nx * ROPE
+        bz = hz + nz * ROPE
+        let out = (vx - s[VX]) * nx + (vz - s[SPEED]) * nz
+        if out > 0.0 {
+            vx -= out * nx
+            vz -= out * nz
+            s[SPEED] -= clampf(out, 0.0, 4.0) * 0.012
+        }
+    }
+    if bz > hz - 2.6 {
+        bz = hz - 2.6
+        vz = clampf(vz, 0.0, s[SPEED])
+    }
+    if absf(bx) > 8.6 {
+        bx = signf(bx) * 8.6
+        vx *= -0.45
+    }
+    s[ei(0, EYAW)] += (vx * 0.1 - s[ei(0, EYAW)]) * clampf(5.0 * dt, 0.0, 1.0)
+    s[ei(0, EVXF)] = vx
+    s[ei(0, EVZF)] = vz
+    s[ei(0, EX)] = bx
+    s[ei(0, EZ)] = bz
+    // Patrol cars from behind
+    s[T1] -= dt
+    if s[T1] <= 0.0 {
+        s[T1] = 2.5 - clampf(s[PZ] / 2400.0, 0.0, 1.0)
+        let active: u64 = 0
+        for i in 4..ENTS { if s[ei(i, TYPE)] == COP && s[ei(i, STATE)] == 1.0 { active += 1 } }
+        if active < 5 {
+            let side = if rnd(mut s) < 0.5 { -1.0 } else { 1.0 }
+            let z = s[PZ] - 48.0
+            let v = s[SPEED] + 8.0
+            let i = spawn(mut s, COP, side * (4.0 + rnd(mut s) * 4.0), z, v)
+            s[ei(i, STATE)] = 1.0
+            s[ei(i, TIMER)] = 1.5 + rnd(mut s) * 2.0
+            s[ei(i, B)] = side
+        }
+    }
+    // Roadblocks with one gap
+    if s[PZ] + 230.0 > s[NEXT_Z] && s[NEXT_Z] < 2250.0 {
+        let z = s[NEXT_Z]
+        let gap = (rnd(mut s) * 4.0).to_u64()
+        for lane in 0..4u64 {
+            if lane != gap && (lane + gap) % 2 == 1 {
+                let i = spawn(mut s, COP, lane.to_f64() * 5.0 - 7.5, z, 0.0)
+                s[ei(i, STATE)] = 2.0
+                s[ei(i, EYAW)] = 1.35
+            }
+        }
+        if rnd(mut s) < 0.55 {
+            let _ = spawn(mut s, BOTTLE, gap.to_f64() * 5.0 - 7.5, z, 0.0)
+        }
+        s[NEXT_Z] = z + 190.0 + rnd(mut s) * 60.0
+    }
+    for i in 4..ENTS {
+        if s[ei(i, TYPE)] == COP {
+            let st = s[ei(i, STATE)]
+            if st == 1.0 {
+                s[ei(i, TIMER)] -= dt
+                let ram = s[ei(i, TIMER)] < 0.0
+                let gz = if ram { s[PZ] - 0.5 } else { s[PZ] - 10.0 }
+                // They respect the safe: until they ram, they keep to the side it is not on
+                let away = if s[ei(0, EX)] + s[ei(i, B)] * 4.4 > 8.6 || s[ei(0, EX)] + s[ei(i, B)] * 4.4 < -8.6 { -1.0 } else { 1.0 }
+                let gx = if ram && s[ei(i, EZ)] > s[PZ] - 5.0 { s[PX] } else { s[ei(0, EX)] + s[ei(i, B)] * 4.4 * away }
+                let vgoal = s[SPEED] + clampf((gz - s[ei(i, EZ)]) * 0.9, -9.0, 11.0)
+                s[ei(i, EVZF)] = toward(s[ei(i, EVZF)], vgoal, 16.0 * dt)
+                let nx = toward(s[ei(i, EX)], gx, (if ram && s[ei(i, EZ)] > s[PZ] - 5.0 { 5.5 } else { 3.0 }) * dt)
+                s[ei(i, EYAW)] = (nx - s[ei(i, EX)]) / dt * 0.05
+                s[ei(i, EX)] = nx
+                s[ei(i, EZ)] += s[ei(i, EVZF)] * dt
+                if near(s, i, 1.9, 4.0) {
+                    let side = signf(s[ei(i, EX)] - s[PX])
+                    s[ei(i, EX)] = s[PX] + side * 2.4
+                    s[VX] = side * -5.0
+                    s[ei(i, TIMER)] = 2.4
+                    s[ei(i, B)] = side
+                    hurt(mut s, 8.0, 0.93)
+                }
+            } else if st == 9.0 {
+                s[ei(i, TIMER)] -= dt
+                s[ei(i, EX)] += s[ei(i, EVXF)] * dt
+                s[ei(i, EVZF)] *= 1.0 - 1.4 * dt
+                s[ei(i, EZ)] += s[ei(i, EVZF)] * dt
+                s[ei(i, EY)] += s[ei(i, A)] * dt
+                s[ei(i, A)] -= 20.0 * dt
+                if s[ei(i, EY)] < 0.0 {
+                    s[ei(i, EY)] = 0.0
+                    s[ei(i, A)] = 0.0 - s[ei(i, A)] * 0.35
+                }
+                if s[ei(i, TIMER)] <= 0.0 { s[ei(i, TYPE)] = 0.0 }
+            } else if near(s, i, 2.9, 3.0) {
+                hurt(mut s, 20.0, 0.5)
+                wreck(mut s, i)
+                s[GOAL_A] -= 1.0
+            }
+            if st != 9.0 && s[ei(i, TYPE)] == COP && s[ei(i, STATE)] != 9.0 {
+                let wide = if st == 2.0 { 3.5 } else { 2.6 }
+                if absf(s[ei(i, EX)] - s[ei(0, EX)]) < wide && absf(s[ei(i, EZ)] - s[ei(0, EZ)]) < 3.8 {
+                    // Only a swinging safe wrecks a moving car; otherwise it just shoulders it aside
+                    if st == 2.0 || absf(s[ei(0, EVXF)]) > 4.0 { wreck(mut s, i) } else {
+                        s[ei(i, EX)] = s[ei(0, EX)] + signf(s[ei(i, EX)] - s[ei(0, EX)]) * wide
+                    }
+                }
+                if s[ei(i, EZ)] < s[PZ] - 90.0 { s[ei(i, TYPE)] = 0.0 }
+            }
+        }
+    }
+    let fin = length(3)
+    s[PROGRESS] = clampf(s[PZ] / fin, 0.0, 1.0)
+    if s[PZ] >= fin {
+        let n = s[GOAL_A]
+        if n >= COPS_GOAL { finish(mut s, true, 0.0, stars3(n, 20.0, 30.0)) } else { finish(mut s, false, 6.0, 0.0) }
+    }
+}
+
+// ── 4. The runway ────────────────────────────────────────────────────────────────────────────
+
+pub const LIFTOFF: f64 = 75.0
+
+pub fn setup_plane(mut s: [f64]) {
+    s[SPEED] = 34.0
+    s[TIME_LEFT] = LIFTOFF
+    put(mut s, 0, PLANE, 0.0, 130.0, 40.0)
+    s[T1] = 2.5
+    s[T2] = 4.0
+    s[NEXT_Z] = 420.0
+}
+
+/// Hooks: slot 20 counts them, slot 21 is a bitmask (1 left, 2 right).
+pub fn step_plane(mut s: [f64], c: Input, dt: f64) {
+    let _ = walls(mut s, 24.0, 4.0)
+    s[TIME_LEFT] -= dt
+    let t = s[TIME]
+    s[ei(0, EVZF)] = 40.0 + 34.0 * clampf(t / LIFTOFF, 0.0, 1.0)
+    s[ei(0, EZ)] += s[ei(0, EVZF)] * dt
+    let tail = s[ei(0, EZ)]
+    let mask = s[GOAL_B].to_u64()
+    let ready = mask == 3
+    s[ei(0, STATE)] = if ready { 1.0 } else { 0.0 }
+    let wing = tail + 17.0
+    let hooked = false
+    for side in 0..2u64 {
+        let bit = side + 1
+        let wx = if side == 0 { -11.0 } else { 11.0 }
+        if mask & bit == 0 && absf(s[PX] - wx) < 2.8 && absf(s[PZ] - wing) < 6.5 {
+            hooked = true
+            s[HOLD] += dt / 1.4
+            if s[HOLD] >= 1.0 {
+                s[HOLD] = 0.0
+                s[GOAL_B] = (mask | bit).to_f64()
+                s[GOAL_A] += 1.0
+                emit(mut s, EV_GRAB, wx, wing)
+            }
+        }
+    }
+    if !hooked { s[HOLD] = clampf(s[HOLD] - dt * 0.6, 0.0, 1.0) }
+    // Up the ramp once both hooks hold, otherwise the ramp is shut.
+    let gap = tail - (s[PZ] + 2.2)
+    if absf(s[PX]) < 2.7 && gap < 0.5 && gap > -36.0 {
+        if ready && s[PHASE] == 0.0 && gap > -6.0 {
+            s[PHASE] = 1.0
+            let z = s[PZ]
+            emit(mut s, EV_JUMP, 0.0, z)
+        } else if s[PHASE] == 0.0 {
+            if gap > -4.0 {
+                s[PZ] = tail - 2.8
+                s[SPEED] = s[ei(0, EVZF)] - 4.0
+            } else { s[PX] = signf(s[PX]) * 3.2 }
+            hurt(mut s, 9.0, 0.95)
+        }
+    }
+    if s[PHASE] > 0.0 {
+        s[PHASE] += dt
+        s[PX] = toward(s[PX], 0.0, 3.0 * dt)
+        s[SPEED] = s[ei(0, EVZF)] + 7.0
+        s[PY] = clampf((s[PZ] - tail + 2.0) * 0.32, 0.0, 2.2)
+        if s[PHASE] > 2.0 {
+            let left = s[TIME_LEFT]
+            finish(mut s, true, 0.0, stars3(left, 14.0, 28.0))
+        }
+        return
+    }
+    // Loose cargo
+    s[T1] -= dt
+    if s[T1] <= 0.0 {
+        s[T1] = 1.9
+        if gap > 22.0 && !ready {
+            let x = clampf(s[PX] * 0.6 + rnd(mut s) * 10.0 - 5.0, -14.0, 14.0)
+            let i = spawn(mut s, CRATE, x * 0.2, tail - 2.0, s[ei(0, EVZF)] - 26.0)
+            s[ei(i, EVXF)] = x * 0.55
+            s[ei(i, EY)] = 1.6
+        }
+    }
+    // Escort jeeps swerve at the player
+    s[T2] -= dt
+    if s[T2] <= 0.0 {
+        s[T2] = if ready { 9.0 } else { 6.0 }
+        let active: u64 = 0
+        for i in 4..ENTS { if s[ei(i, TYPE)] == JEEP { active += 1 } }
+        if active < 3 {
+            let side = if rnd(mut s) < 0.5 { -1.0 } else { 1.0 }
+            let z = s[PZ] - 45.0
+            let i = spawn(mut s, JEEP, side * 17.0, z, s[SPEED] + 12.0)
+            s[ei(i, B)] = side
+            s[ei(i, TIMER)] = 9.0
+        }
+    }
+    if s[PZ] + 260.0 > s[NEXT_Z] {
+        let z = s[NEXT_Z]
+        let _ = spawn(mut s, BOTTLE, rnd(mut s) * 30.0 - 15.0, z, 0.0)
+        s[NEXT_Z] = z + 380.0
+    }
+    for i in 4..ENTS {
+        let kind = s[ei(i, TYPE)]
+        if kind == CRATE {
+            s[ei(i, EX)] += s[ei(i, EVXF)] * dt
+            s[ei(i, EVXF)] *= 1.0 - 0.8 * dt
+            s[ei(i, EVZF)] = clampf(s[ei(i, EVZF)] - 9.0 * dt, 0.0, 99.0)
+            s[ei(i, EZ)] += s[ei(i, EVZF)] * dt
+            s[ei(i, EY)] = clampf(s[ei(i, EY)] - 4.0 * dt, 0.0, 2.0)
+            if near(s, i, 1.8, 2.8) {
+                s[ei(i, TYPE)] = 0.0
+                hurt(mut s, 12.0, 0.8)
+            } else if s[ei(i, EZ)] < s[PZ] - 40.0 { s[ei(i, TYPE)] = 0.0 }
+        } else if kind == JEEP {
+            s[ei(i, TIMER)] -= dt
+            let leaving = s[ei(i, TIMER)] < 0.0
+            let gx = if leaving { s[ei(i, B)] * 21.0 } else { s[PX] }
+            let gz = if leaving { s[PZ] - 80.0 } else { s[PZ] - 1.0 }
+            let v = s[SPEED] + clampf((gz - s[ei(i, EZ)]) * 0.8, -14.0, 12.0)
+            s[ei(i, EVZF)] = toward(s[ei(i, EVZF)], v, 14.0 * dt)
+            let close = absf(s[ei(i, EZ)] - s[PZ]) < 9.0
+            let nx = toward(s[ei(i, EX)], gx, (if close { 6.0 } else { 2.5 }) * dt)
+            s[ei(i, EYAW)] = (nx - s[ei(i, EX)]) / dt * 0.03
+            s[ei(i, EX)] = nx
+            s[ei(i, EZ)] += s[ei(i, EVZF)] * dt
+            if near(s, i, 2.1, 4.0) {
+                let side = signf(s[ei(i, EX)] - s[PX])
+                s[ei(i, EX)] = s[PX] + side * 3.0
+                s[VX] = side * -7.0
+                s[ei(i, TIMER)] = -1.0
+                s[ei(i, B)] = side
+                hurt(mut s, 9.0, 0.95)
+            }
+            if s[ei(i, EZ)] < s[PZ] - 60.0 { s[ei(i, TYPE)] = 0.0 }
+        }
+    }
+    s[PROGRESS] = clampf(t / LIFTOFF, 0.0, 1.0)
+    if s[TIME_LEFT] <= 0.0 { finish(mut s, false, 7.0, 0.0) }
+}
+
+// ── 5. The towers ────────────────────────────────────────────────────────────────────────────
+
+pub const FROM: [f64; 3] = [0.0, 215.0, 447.0]
+pub const TO: [f64; 3] = [170.0, 385.0, 640.0]
+pub const FLOOR: [f64; 3] = [0.0, -14.0, -32.0]
+pub const STOP_AT: f64 = 595.0
+
+pub fn setup_towers(mut s: [f64]) {
+    s[PZ] = 6.0
+    let zs: [f64; 9] = [52.0, 88.0, 124.0, 262.0, 298.0, 334.0, 498.0, 530.0, 562.0]
+    for n in 0..9u64 {
+        let side = if rnd(mut s) < 0.5 { -1.0 } else { 1.0 }
+        let x = side * (rnd(mut s) * 3.2 + 0.6)
+        let z = zs[n]
+        let i = spawn(mut s, PILLAR, x, z, 0.0)
+        s[ei(i, EY)] = FLOOR[n / 3]
+        s[ei(i, B)] = (n % 3).to_f64()
+    }
+    let b = spawn(mut s, BOTTLE, 0.0, 145.0, 0.0)
+    s[ei(b, EY)] = 0.0
+    let b2 = spawn(mut s, BOTTLE, 0.0, 316.0, 0.0)
+    s[ei(b2, EY)] = -14.0
+}
+
+pub fn step_towers(mut s: [f64], c: Input, dt: f64) {
+    let z = s[PZ]
+    let at = 3
+    for n in 0..3u64 { if z >= FROM[n] - 0.5 && z <= TO[n] { at = n } }
+    if s[GROUND] > 0.5 {
+        let _ = walls(mut s, 9.0, 8.0)
+        s[PITCH] = 0.0
+        if at == 3 {
+            s[GROUND] = 0.0
+            s[VY] = 0.6
+            s[PHASE] += 1.0
+            let x = s[PX]
+            emit(mut s, EV_JUMP, x, z)
+        } else {
+            for i in 4..ENTS {
+                if s[ei(i, TYPE)] == PILLAR && s[ei(i, STATE)] == 0.0 && near(s, i, 2.0, 2.9) {
+                    s[ei(i, STATE)] = 1.0
+                    hurt(mut s, 22.0, 0.55)
+                }
+            }
+            if at == 2 && s[SPEED] < 0.6 && z >= STOP_AT {
+                let edge = 640.0 - (z + 2.2)
+                s[GOAL_B] = edge
+                finish(mut s, true, 0.0, stars3(0.0 - edge, -20.0, -8.0))
+            }
+        }
+    } else {
+        s[VY] -= 16.0 * dt
+        s[PY] += s[VY] * dt
+        // The nose drops by itself. Gas lifts it, brake dips it.
+        s[PITCH] += (-0.42 + c.gas * 0.62 - c.brake * 0.7) * dt
+        if at < 3 {
+            let f = FLOOR[at]
+            if s[PY] <= f {
+                if s[PY] < f - 1.6 {
+                    s[HEALTH] = 0.0
+                    s[SPEED] = 0.0
+                    let x = s[PX]
+                    emit(mut s, EV_BOOM, x, z)
+                    finish(mut s, false, 8.0, 0.0)
+                    return
+                }
+                s[PY] = f
+                s[GROUND] = 1.0
+                s[VY] = 0.0
+                let x = s[PX]
+                emit(mut s, EV_LAND, x, z)
+                let p = absf(s[PITCH])
+                s[SAFE_T] = 0.0
+                if p > 0.55 { hurt(mut s, 60.0, 0.4) } else if p > 0.28 { hurt(mut s, 20.0, 0.75) } else { s[NOTE] = 7.0 }
+                s[PITCH] = 0.0
+            } else if absf(s[PX]) > 8.6 && s[PY] < f + 8.0 { s[PX] = signf(s[PX]) * 8.0 }
+        }
+        if s[PY] < -75.0 || (z > 640.0 && s[PY] < -50.0) { finish(mut s, false, 9.0, 0.0) }
+    }
+    s[PROGRESS] = clampf(s[PZ] / 640.0, 0.0, 1.0)
+}
+
+// ── 6. The ice ───────────────────────────────────────────────────────────────────────────────
+
+pub const RAMP_AT: f64 = 2480.0
+pub const LIP: f64 = 2500.0
+pub const FAR: f64 = 2546.0
+
+pub fn setup_ice(mut s: [f64]) {
+    s[SPEED] = 22.0
+    put(mut s, 0, SUB, 0.0, -70.0, 30.0)
+    put(mut s, 1, BREACH, (if rnd(mut s) < 0.5 { -8.5 } else { 8.5 }), 1350.0, 0.0)
+    s[NEXT_Z] = 130.0
+    s[T1] = 7.0
+}
+
+pub fn step_ice(mut s: [f64], _c: Input, dt: f64) {
+    let z = s[PZ]
+    if s[GROUND] < 0.5 {
+        s[VY] -= 14.0 * dt
+        s[PY] += s[VY] * dt
+        s[PITCH] = clampf(s[VY] * 0.025, -0.3, 0.3)
+        if s[PY] <= 0.0 {
+            if s[PZ] >= FAR {
+                s[PY] = 0.0
+                s[GROUND] = 1.0
+                s[PITCH] = 0.0
+                let x = s[PX]
+                emit(mut s, EV_LAND, x, z)
+                let h = s[HEALTH]
+                finish(mut s, true, 0.0, stars3(h, 45.0, 80.0))
+            } else if s[PY] < -3.0 { finish(mut s, false, 10.0, 0.0) }
+        }
+        return
+    }
+    let _ = walls(mut s, 17.0, 5.0)
+    if z >= RAMP_AT && absf(s[PX]) < 5.5 {
+        s[PY] = (z - RAMP_AT) * 0.16
+        s[PITCH] = 0.16
+    }
+    if z >= LIP {
+        s[GROUND] = 0.0
+        s[VY] = if absf(s[PX]) < 5.5 { s[SPEED] * 0.2 } else { 0.0 }
+        let x = s[PX]
+        emit(mut s, EV_JUMP, x, z)
+    }
+    // The submarine under the ice. It rubber-bands a little, never fully.
+    let chase = 36.0 + clampf(z / 2600.0, 0.0, 1.0) * 10.0 + clampf((z - s[ei(0, EZ)] - 55.0) * 0.16, 0.0, 11.0)
+    s[ei(0, EVZF)] = toward(s[ei(0, EVZF)], chase, 4.0 * dt)
+    s[ei(0, EZ)] += s[ei(0, EVZF)] * dt
+    s[ei(0, EX)] = toward(s[ei(0, EX)], s[PX] * 0.6, 2.0 * dt)
+    s[GOAL_B] = z - (s[ei(0, EZ)] + 4.0)
+    if s[GOAL_B] < 0.0 {
+        let x = s[PX]
+        emit(mut s, EV_BOOM, x, z)
+        finish(mut s, false, 11.0, 0.0)
+        return
+    }
+    // Second submarine: it breaks through one half of the ice ahead
+    let bz = s[ei(1, EZ)]
+    if s[ei(1, STATE)] == 0.0 && z > bz - 190.0 {
+        s[ei(1, STATE)] = 1.0
+        let bx = s[ei(1, EX)]
+        emit(mut s, EV_BOOM, bx, bz)
+    }
+    if s[ei(1, STATE)] == 1.0 { s[ei(1, EY)] = clampf(s[ei(1, EY)] + dt * 0.7, 0.0, 1.0) }
+    if s[ei(1, EY)] > 0.2 && absf(s[PX] - s[ei(1, EX)]) < 6.8 && z > bz - 15.0 && z < bz + 15.0 {
+        s[PX] = s[ei(1, EX)] + signf(s[PX] - s[ei(1, EX)]) * 7.0
+        hurt(mut s, 35.0, 0.45)
+    }
+    // Torpedoes slide along the surface, aimed where the car was
+    s[T1] -= dt
+    if s[T1] <= 0.0 && z < 2350.0 {
+        s[T1] = 4.6 - clampf(z / 2600.0, 0.0, 1.0) * 1.6
+        let x = s[PX]
+        let i = spawn(mut s, TORPEDO, x, z - 110.0, 0.0)
+        s[ei(i, TIMER)] = 0.9
+    }
+    if z + 270.0 > s[NEXT_Z] && s[NEXT_Z] < 2400.0 {
+        let hz = s[NEXT_Z]
+        if absf(hz - bz) > 45.0 {
+            let x = rnd(mut s) * 28.0 - 14.0
+            let i = spawn(mut s, HOLE, x, hz, 0.0)
+            s[ei(i, A)] = 2.6 + rnd(mut s) * 1.8
+            if rnd(mut s) < 0.3 {
+                let j = spawn(mut s, HOLE, (if x > 0.0 { x - 15.0 } else { x + 15.0 }), hz + 9.0, 0.0)
+                s[ei(j, A)] = 2.4 + rnd(mut s) * 1.4
+            }
+            if rnd(mut s) < 0.3 {
+                let _ = spawn(mut s, BOTTLE, clampf(0.0 - x, -13.0, 13.0), hz + 20.0, 0.0)
+            }
+        }
+        s[NEXT_Z] = hz + 62.0 + rnd(mut s) * 26.0
+    }
+    for i in 4..ENTS {
+        let kind = s[ei(i, TYPE)]
+        if kind == TORPEDO {
+            if s[ei(i, TIMER)] > 0.0 {
+                s[ei(i, TIMER)] -= dt
+                s[ei(i, EZ)] = z - 110.0
+                s[ei(i, EVZF)] = s[SPEED] + 46.0
+            } else { s[ei(i, EZ)] += s[ei(i, EVZF)] * dt }
+            if near(s, i, 1.9, 3.4) {
+                let x = s[ei(i, EX)]
+                s[ei(i, TYPE)] = 0.0
+                s[SAFE_T] = 0.0
+                hurt(mut s, 18.0, 0.78)
+                emit(mut s, EV_BOOM, x, z)
+            } else if s[ei(i, EZ)] > z + 170.0 {
+                let x = s[ei(i, EX)]
+                let tz = s[ei(i, EZ)]
+                s[ei(i, TYPE)] = 0.0
+                emit(mut s, EV_BOOM, x, tz)
+                // It leaves a fresh hole behind
+                let j = spawn(mut s, HOLE, x, tz, 0.0)
+                s[ei(j, A)] = 3.0
+            }
+        } else if kind == HOLE {
+            let r = s[ei(i, A)]
+            if near(s, i, r + 0.5, r + 1.4) && s[SAFE_T] <= 0.0 { hurt(mut s, 14.0, 0.7) }
+            if s[ei(i, EZ)] < z - 40.0 { s[ei(i, TYPE)] = 0.0 }
+        }
+    }
+    s[PROGRESS] = clampf(z / FAR, 0.0, 1.0)
+}

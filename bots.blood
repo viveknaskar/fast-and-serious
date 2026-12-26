@@ -1,0 +1,170 @@
+/// Robot drivers. They read the same buffer a player sees and press the same pedals.
+namespace fast
+
+/// A sideways target that avoids the nearest hazard ahead.
+pub fn dodge(s: [f64], want: f64, look: f64, half: f64) -> f64 {
+    let aim = want
+    let best = look
+    for i in 1..ENTS {
+        let kind = s[ei(i, TYPE)]
+        let bad = kind == TRAFFIC || kind == BARREL || kind == CRATE || kind == PILLAR || kind == HOLE || kind == BREACH || (kind == COP && s[ei(i, STATE)] == 2.0)
+        if bad {
+            let dz = s[ei(i, EZ)] - s[PZ]
+            let w = if kind == HOLE { s[ei(i, A)] + 1.6 } else if kind == BREACH { 8.5 } else { 3.4 }
+            let ex = s[ei(i, EX)]
+            if dz > -4.0 && dz < best && absf(ex - want) < w {
+                best = dz
+                aim = if want >= ex { ex + w } else { ex - w }
+                if aim > half - 1.6 { aim = ex - w }
+                if aim < 1.6 - half { aim = ex + w }
+            }
+        }
+    }
+    aim
+}
+
+pub fn steer_to(s: [f64], x: f64, gain: f64) -> f64 { clampf((x - s[PX] - s[VX] * 0.12) * gain, -1.0, 1.0) }
+pub fn hold_speed(s: [f64], v: f64, steer: f64) -> Input {
+    let d = v - s[SPEED]
+    Input { steer, gas: clampf(d * 0.6, 0.0, 1.0), brake: clampf(d * -0.25, 0.0, 1.0), act: false, nitro: false }
+}
+
+pub fn bot(s: [f64]) -> Input {
+    let level = s[LEVEL].to_u64()
+    let idle = Input { steer: 0.0, gas: 1.0, brake: 0.0, act: false, nitro: false }
+    if level == 0 {
+        if s[STATUS] == 0.0 { return Input { gas: if s[RPM] < 0.68 { 1.0 } else { 0.0 }, ..idle } }
+        return Input { act: s[RPM] >= 0.9 && s[PREV_ACT] < 0.5, nitro: s[GEAR] >= 3.0, ..idle }
+    }
+    if level == 1 {
+        let tx = s[ei(0, EX)]
+        let gap = s[ei(0, EZ)] - s[PZ] - 2.2
+        let x = dodge(s, tx, 32.0, 8.0)
+        return hold_speed(s, s[ei(0, EVZF)] + (gap - 7.0) * 0.5, steer_to(s, x, 0.6))
+    }
+    if level == 2 {
+        let k = curve(2, s[PZ] + s[SPEED] * 0.12)
+        let slip = k * s[SPEED] * s[SPEED] * 0.36
+        let corner = absf(k) > 0.0035
+        let lat = 6.6 * (if corner { 1.75 } else { 1.0 })
+        let st = clampf(slip / lat + (0.0 - s[PX]) * 0.22, -1.0, 1.0)
+        let v = if corner { 27.0 } else { 33.0 }
+        return Input { act: corner && st * k > 0.0, ..hold_speed(s, v, st) }
+    }
+    if level == 3 {
+        let x = dodge(s, 0.0, 60.0, 10.0)
+        let hit = false
+        for i in 4..ENTS {
+            if s[ei(i, TYPE)] == COP && s[ei(i, STATE)] == 1.0 && absf(s[ei(i, EZ)] - s[ei(0, EZ)]) < 4.0 { hit = true }
+        }
+        return Input { act: hit && s[PREV_ACT] < 0.5, ..hold_speed(s, 31.0, steer_to(s, x, 0.4)) }
+    }
+    if level == 4 {
+        let mask = s[GOAL_B].to_u64()
+        let tail = s[ei(0, EZ)]
+        let v = s[ei(0, EVZF)]
+        if mask == 3 {
+            // Drop back behind the tail, line up, then climb
+            let lined = absf(s[PX]) < 1.6
+            let goal = if lined { tail + 6.0 } else { tail - 14.0 }
+            let clear = s[PZ] < tail - 4.0
+            let x = if clear { 0.0 } else { signf(s[PX]) * 11.0 }
+            return hold_speed(s, v + clampf((goal - s[PZ]) * 0.5, -14.0, 9.0), steer_to(s, x, 0.4))
+        }
+        let wx = if mask & 1 == 0 { -11.0 } else { 11.0 }
+        let wing = tail + 17.0
+        // Never cross under the fuselage: fall back first
+        let cross = s[PX] * wx < 0.0 && s[PZ] > tail - 6.0
+        let goal = if cross { tail - 12.0 } else { wing }
+        let x = if cross { signf(s[PX]) * 11.0 } else { dodge(s, wx, 24.0, 24.0) }
+        let c = hold_speed(s, v + clampf((goal - s[PZ]) * 0.5, -14.0, 24.0), steer_to(s, x, 0.4))
+        return Input { nitro: s[PZ] < goal - 40.0, ..c }
+    }
+    if level == 5 {
+        if s[GROUND] < 0.5 {
+            // Keep the nose level
+            let p = s[PITCH]
+            return Input { gas: if p < 0.03 { 1.0 } else { 0.3 }, ..idle }
+        }
+        let x = dodge(s, 0.0, 46.0, 9.0)
+        let c = Input { nitro: s[PZ] < 385.0, ..idle }
+        if s[PZ] > 447.0 {
+            let left = 632.0 - s[PZ]
+            return hold_speed(s, std.f64.sqrt(clampf(left, 0.0, 400.0) * 18.0), steer_to(s, x, 0.5))
+        }
+        return Input { steer: steer_to(s, x, 0.5), ..c }
+    }
+    let x = if s[PZ] > 2360.0 { 0.0 } else { dodge(s, clampf(s[PX], -11.0, 11.0), 105.0, 17.0) }
+    for i in 4..ENTS {
+        if s[ei(i, TYPE)] == TORPEDO && absf(s[ei(i, EX)] - s[PX]) < 4.0 && s[ei(i, EZ)] < s[PZ] {
+            let side = if s[ei(i, EX)] > 0.0 { -1.0 } else { 1.0 }
+            x = dodge(s, s[ei(i, EX)] + side * 5.0, 60.0, 17.0)
+        }
+    }
+    let st = clampf((x - s[PX] - s[VX] * 0.42) * 0.5, -1.0, 1.0)
+    Input { steer: st, nitro: s[NITRO] > 0.5 || (s[PZ] > 2420.0), ..idle }
+}
+
+/// Plays one job to its end. Returns (status, stars, time, reason, health, goal).
+pub fn play_car(level: u64, seed: u64, car: u64) -> (f64, f64, f64, f64, f64, f64) {
+    let s: [f64; 640] = [0.0; 640]
+    setup(mut s, level, seed)
+    s[CAR] = car.to_f64()
+    let n: u64 = 0
+    while n < 18000 && s[STATUS] < 2.0 {
+        let c = bot(s)
+        step(mut s, c, 1.0 / 120.0)
+        n += 1
+    }
+    (s[STATUS], s[STARS], s[TIME], s[REASON], s[HEALTH], s[GOAL_A])
+}
+
+pub fn play(level: u64, seed: u64) -> (f64, f64, f64, f64, f64, f64) { play_car(level, seed, 0) }
+
+pub fn wins_with(level: u64, car: u64) -> u64 {
+    let w: u64 = 0
+    for seed in 1..11u64 { if play_car(level, seed * 7919, car).0 == 2.0 { w += 1 } }
+    w
+}
+
+pub fn wins(level: u64) -> u64 {
+    let w: u64 = 0
+    for seed in 1..21u64 { if play(level, seed * 7919).0 == 2.0 { w += 1 } }
+    w
+}
+
+/// Holding the gas flat and doing nothing else must never win.
+pub fn lazy(level: u64) -> f64 {
+    let s: [f64; 640] = [0.0; 640]
+    setup(mut s, level, 5)
+    let n: u64 = 0
+    while n < 18000 && s[STATUS] < 2.0 {
+        step(mut s, Input { steer: 0.0, gas: 1.0, brake: 0.0, act: false, nitro: false }, 1.0 / 120.0)
+        n += 1
+    }
+    s[STATUS]
+}
+
+test "curves are zero off the road and bounded on it" {
+    for z in 0..2600u64 { assert absf(curve(2, z.to_f64())) < 0.025 }
+    assert curve(2, -5.0) == 0.0 && curve(2, 9000.0) == 0.0
+}
+
+test "the same seed plays the same game" {
+    let a = play(6, 42)
+    let b = play(6, 42)
+    assert a.0 == b.0 && a.2 == b.2 && a.4 == b.4
+}
+
+test "flat out and no thinking never wins" { for l in 0..7u64 { assert lazy(l) == 3.0 } }
+test "a robot can win the quarter mile" { assert wins(0) == 20 }
+test "a robot can win the truck job" { assert wins(1) >= 12 }
+test "a robot can win the mountain" { assert wins(2) >= 12 }
+test "a robot can win the safe" { assert wins(3) >= 12 }
+test "a robot can win the runway" { assert wins(4) >= 12 }
+test "a robot can win the towers" { assert wins(5) >= 12 }
+test "a robot can win the ice" { assert wins(6) >= 12 }
+
+test "every car can win every job" {
+    for c in 0..CARS { for l in 0..7u64 { assert wins_with(l, c) >= 4 } }
+}

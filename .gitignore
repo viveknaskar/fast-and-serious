@@ -1,0 +1,19 @@
+# Build intermediates (index.html is the hosted build, so it stays tracked)
+*.wasm
+*.o
+
+# Python
+__pycache__/
+*.pyc
+
+# Editors
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+
+# Logs and local env
+*.log
+.env
+.env.*

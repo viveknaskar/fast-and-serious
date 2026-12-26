@@ -1,0 +1,7 @@
+Package {
+    name: "fast"
+    version: "0.1.0"
+    entry: "fast.root"
+    caps: []
+    ffi: Ffi { symbols: ["fs_*"] }
+}

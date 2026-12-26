@@ -1,0 +1,137 @@
+/// Entry points for the page, plus robot drivers that prove each job can be done.
+namespace fast
+
+pub fn setup(mut s: [f64], level: u64, seed: u64) {
+    for i in 0..LEN { s[i] = 0.0 }
+    s[LEVEL] = level.to_f64()
+    s[SEED] = (seed % 2147483646 + 1).to_f64()
+    s[COUNT] = 3.0
+    s[NITRO] = if level == 0 { 1.0 } else { 0.5 }
+    s[HEALTH] = 100.0
+    s[GROUND] = 1.0
+    s[GEAR] = 1.0
+    match level {
+        0 => setup_drag(mut s),
+        1 => setup_truck(mut s),
+        2 => setup_drift(mut s),
+        3 => setup_safe(mut s),
+        4 => setup_plane(mut s),
+        5 => setup_towers(mut s),
+        _ => setup_ice(mut s),
+    }
+}
+
+/// After the result is in, things roll on for the closing shot. Nothing here can change it.
+pub fn coast(mut s: [f64], dt: f64) {
+    let won = s[STATUS] == 2.0
+    let riding = s[LEVEL] == 4.0 && won
+    if s[LEVEL] == 5.0 && s[GROUND] < 0.5 {
+        s[VY] -= 16.0 * dt
+        s[PY] += s[VY] * dt
+    }
+    if !riding { s[SPEED] *= 1.0 - (if won { 0.45 } else { 2.2 }) * dt }
+    s[BOOST] = 0.0
+    s[PZ] += s[SPEED] * dt
+    for i in 0..ENTS {
+        if s[ei(i, TYPE)] > 0.0 {
+            s[ei(i, EZ)] += s[ei(i, EVZF)] * dt
+            if !riding { s[ei(i, EVZF)] *= 1.0 - 0.7 * dt }
+        }
+    }
+}
+
+pub fn step(mut s: [f64], c: Input, dt: f64) {
+    let level = s[LEVEL].to_u64()
+    if s[STATUS] == 0.0 {
+        s[COUNT] -= dt
+        if level == 0 { rev_drag(mut s, c, dt) }
+        if s[COUNT] <= 0.0 {
+            s[STATUS] = 1.0
+            let x = s[PX]
+            let z = s[PZ]
+            emit(mut s, EV_GO, x, z)
+            if level == 0 { launch_drag(mut s) }
+        }
+        s[PREV_ACT] = if c.act { 1.0 } else { 0.0 }
+        return
+    }
+    if s[STATUS] != 1.0 {
+        coast(mut s, dt)
+        return
+    }
+    s[TIME] += dt
+    if level == 0 { step_drag(mut s, c, dt) } else {
+        if level == 2 { slide(mut s, c, dt) }
+        let k = curve(level, s[PZ])
+        drive(mut s, c, fitted(tune(level), car_of(s)), k, dt)
+        match level {
+            1 => step_truck(mut s, c, dt),
+            2 => step_drift(mut s, c, dt),
+            3 => step_safe(mut s, c, dt),
+            4 => step_plane(mut s, c, dt),
+            5 => step_towers(mut s, c, dt),
+            _ => step_ice(mut s, c, dt),
+        }
+        bottles(mut s)
+    }
+    s[PREV_ACT] = if c.act { 1.0 } else { 0.0 }
+}
+
+@export("fs_len")
+pub fn fs_len() -> u32 { 640 }
+
+@export("fs_init")
+pub fn fs_init(mut s: [f64], level: u32, seed: u32, car: u32) {
+    setup(mut s, level.to_u64(), seed.to_u64())
+    s[CAR] = car.to_f64()
+}
+
+/// Car stats for the garage screen: 0 top speed, 1 pull, 2 grip, 3 damage taken.
+@export("fs_car")
+pub fn fs_car(car: u32, stat: u32) -> f64 {
+    let c = if car.to_u64() < CARS { car.to_u64() } else { 0 }
+    match stat {
+        0 => CAR_TOP[c],
+        1 => CAR_PULL[c],
+        2 => CAR_GRIP[c],
+        _ => CAR_HARM[c],
+    }
+}
+
+@export("fs_tick")
+pub fn fs_tick(mut s: [f64], steer: f64, gas: f64, brake: f64, act: u32, nitro: u32, dt: f64) {
+    step(mut s, Input { steer, gas, brake, act: act != 0, nitro: nitro != 0 }, dt)
+}
+
+/// The robot's pedals for this moment: steer, gas, brake, action, nitro. Drives the demo mode.
+@export("fs_bot")
+pub fn fs_bot(s: [f64], mut out: [f64]) {
+    let c = bot(s)
+    out[0] = c.steer
+    out[1] = c.gas
+    out[2] = c.brake
+    out[3] = if c.act { 1.0 } else { 0.0 }
+    out[4] = if c.nitro { 1.0 } else { 0.0 }
+}
+
+@export("fs_curve")
+pub fn fs_curve(level: u32, z: f64) -> f64 { curve(level.to_u64(), z) }
+
+@export("fs_length")
+pub fn fs_length(level: u32) -> f64 { length(level.to_u64()) }
+
+@export("fs_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 7 {
+        let one: [f64; 640] = [0.0; 640]
+        fs_init(mut one, 0, 1, 0)
+        let _ = fs_car(0, 0)
+        fs_tick(mut one, 0.0, 0.0, 0.0, 0, 0, 0.01)
+        let two: [f64; 8] = [0.0; 8]
+        fs_bot(one, mut two)
+        let _ = fs_curve(0, 0.0)
+        let _ = fs_length(0)
+        return fs_len()
+    }
+    1
+}
