@@ -28,12 +28,12 @@ Nothing to install. Works with a keyboard or a touch screen.
 
 | | Job | What you have to do | Note from management |
 |:-:|---|---|---|
-| 1 | **Quarter mile** | Beat the yellow car to the finish line | *Risk level: moderate. Please sign for the nitro.* |
+| 1 | **Quarter mile** | Beat the yellow car to the finish line | *Risk level: moderate.* |
 | 2 | **The truck job** | Collect 5 crates from a moving truck before time runs out | *Contents: toasters. We did not choose the cargo.* |
 | 3 | **Sideways pass** | Slide around the bends to score 6,000 points | *Tyres are deducted from your pay.* |
 | 4 | **Safe driving** | Tow a heavy safe and swing it into 12 police cars | *Yes, that is why it is called safe driving.* |
-| 5 | **Endless runway** | Drive into a moving plane before it takes off | *Nobody has ever measured this runway.* |
-| 6 | **Window shopping** | Jump from tower to tower, then stop before the last edge | *Parking validation is not available.* |
+| 5 | **Endless runway** | Hook both wings of a moving plane, then drive into it before it takes off | *Nobody has ever measured this runway.* |
+| 6 | **Window shopping** | Jump out of the window into the next tower, twice, then stop before the last edge | *Parking validation is not available.* |
 | 7 | **Ice breaker** | Outrun a submarine, reach the ramp and jump the gap | *The submarine is also very serious.* |
 
 Each job is worth up to three stars. Your best results are saved in your browser.

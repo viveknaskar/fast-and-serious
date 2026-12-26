@@ -1,47 +1,73 @@
 // ── Jobs: words, scoring text and per-job camera ───────────────────────────────────────────────
 const JOBS = [
-  { name: 'Quarter mile', task: 'Beat the yellow car', brief: 'Beat the yellow car to the finish line.', memo: 'Risk level: moderate. Please sign for the nitro.', act: 'Shift up', cam: [6.6, 2.3, 60],
+  { name: 'Quarter mile', task: 'Beat the yellow car', brief: 'Beat the yellow car to the finish line.', memo: 'Risk level: moderate.', act: 'Shift up', cam: [6.6, 2.3, 60],
     steps: ['Hold {gas} during the countdown, and keep holding it.', 'Watch the white bar. When it reaches green, press {act} to change gear. Do this five times.', 'From gear 3, also hold {nitro} for extra speed.'],
     rules: ['Cross the finish line before the yellow car.', 'The yellow car gets there first. Changing gear too early slows you down.', 'A good start and each gear change in the green is a perfect move. 4 perfect moves: 2 stars. 5 or more: 3 stars.'] },
   { name: 'The truck job', task: 'Take 5 crates from the truck', brief: 'Collect 5 crates from the moving truck before time runs out.', memo: 'Contents: toasters. We did not choose the cargo.', cam: [8.6, 3.3, 60],
-    steps: ['Hold {gas} to catch the truck.', 'Stay in the yellow box behind it for 2 seconds. You get one crate.', 'The truck changes lanes. Follow it with {left} {right}. Do not hit it, other cars or barrels.'],
+    steps: ['Hold {gas} to catch the truck.', 'Stay in the yellow box behind it until you get a crate. Each crate takes 2 seconds.', 'The truck changes lanes. Follow it with {left} {right}. Let go of {gas} if you get too close, and steer around cars and barrels.'],
     rules: ['Collect 5 crates in 85 seconds.', 'Time runs out, the truck gets 320 m ahead, or crashes wreck your car.', 'Finish with 25 seconds left: 2 stars. With 50 seconds left: 3 stars.'] },
-  { name: 'Sideways pass', task: 'Score 6,000 drift points', brief: 'Slide around the bends to score 6,000 points before the bottom of the hill.', memo: 'Tyres are deducted from your pay.', act: 'Slide', cam: [7.6, 3, 62],
-    steps: ['Hold {gas} on the straight parts.', 'In a bend, hold {act} and steer the same way as the bend. That is a slide, and it scores points.', 'Do not touch the guard rail. You lose the points from that slide.'],
-    rules: ['Have 6,000 points when you reach the bottom of the hill, or when the 105 seconds run out. Longer slides score more per second, up to 4 times.', 'You have fewer than 6,000 points at the end, or the rail wrecks your car. Sliding on a straight scores nothing.', '10,000 points: 2 stars. 14,000 points: 3 stars.'] },
+  { name: 'Sideways pass', task: 'Score 6,000 drift points', brief: 'Slide around the bends and score 6,000 points on the way down the hill.', memo: 'Tyres are deducted from your pay.', act: 'Slide', cam: [7.6, 3, 62],
+    steps: ['Hold {gas}. Slow down a little before each bend.', 'In a bend, hold {act} and steer the same way as the bend. That is a slide, and it scores points.', 'If you slide too far in, let go of the steering for a moment. Hitting the guard rail loses the points from that slide.'],
+    rules: ['Have 6,000 points when you reach the bottom of the hill, or when the 105 seconds run out. The more you slide, the more each slide scores, up to 4 times. Hitting the rail puts it back to 1.', 'You have fewer than 6,000 points at the end, or the rail wrecks your car. Sliding on a straight scores nothing.', '10,000 points: 2 stars. 14,000 points: 3 stars.'] },
   { name: 'Safe driving', task: 'Wreck 12 police cars', brief: 'You are pulling a heavy safe. Swing it into 12 police cars before the bridge.', memo: 'Yes, that is why it is called safe driving.', act: 'Whip', cam: [19, 8.6, 58],
-    steps: ['Hold {gas}. Police cars come up behind you.', 'When one is beside the safe, steer toward it and press {act}. The safe swings and hits it.', 'Drive around the police cars parked on the road.'],
+    steps: ['Hold {gas}. The safe is behind your car, and police cars come up beside it.', 'When a police car is beside the safe, steer toward it and press {act}. The safe swings and hits it.', 'Drive around the police cars parked on the road.'],
     rules: ['Wreck 12 police cars before the bridge, 2,400 m away. You win as soon as you wreck the 12th. Parked ones count too, if the safe hits them.', 'You reach the bridge with fewer than 12, or your own car is wrecked. Hitting a police car with your car does not count.', 'Wreck the 12th with 600 m left to the bridge: 2 stars. With 1,200 m left: 3 stars.'] },
-  { name: 'Endless runway', task: 'Drive into the moving plane', brief: 'Get your car inside the moving plane before it takes off.', memo: 'Nobody has ever measured this runway.', cam: [10.5, 4.2, 62],
-    steps: ['Hold {gas} to catch the plane. Stay in the yellow box under one wing until it says Hooked.', 'Press {brake} to drop behind the plane, cross over, and do the same under the other wing.', 'Drop behind the plane again, line up with the middle, and drive up the ramp.'],
-    rules: ['Hook both wings, then drive up the ramp, all within 75 seconds. The ramp stays shut until both wings are hooked.', 'The plane takes off without you, or your car is wrecked. Watch for falling cargo and jeeps.', 'Finish with 14 seconds left: 2 stars. With 28 seconds left: 3 stars.'] },
-  { name: 'Window shopping', task: 'Jump twice, stop in tower 3', brief: 'Jump from tower to tower, then stop before the last edge.', memo: 'Parking validation is not available.', cam: [7.4, 2.7, 64],
-    steps: ['Hold {gas} and {nitro}. Drive around the displays and straight out of the window.', 'In the air, keep the car flat. {gas} lifts the front. {brake} lowers it.', 'In tower 3, press {brake} and stop between the two yellow lines.'],
-    rules: ['Make both jumps, then stop completely in tower 3 before the edge.', 'You jump too slowly and fall short, drive off the last edge, or wreck the car on displays and hard landings.', 'Stop within 20 m of the edge: 2 stars. Within 8 m: 3 stars.'] },
-  { name: 'Ice breaker', task: 'Outrun the submarine', brief: 'A submarine is chasing you. Reach the ramp and jump the gap.', memo: 'The submarine is also very serious.', cam: [10, 4.4, 62],
-    steps: ['Hold {gas}. Ice is slippery, so steer early.', 'Drive around the dark holes. A red lane means a torpedo is coming, so leave that lane.', 'At the end, drive up the middle of the ramp as fast as you can. Hold {nitro}.'],
-    rules: ['Stay ahead of the submarine for 2,500 m, then jump the gap and land on the other side.', 'The submarine catches you, you fall into the gap, or your car is wrecked. Holes and torpedoes damage it.', 'Land with 45% of the car bar left: 2 stars. With 65% left: 3 stars.'] },
+  { name: 'Endless runway', task: 'Hook both wings, then drive into the plane', brief: 'Drive under each wing to hook it, then drive into the back of the plane before it takes off.', memo: 'Nobody has ever measured this runway.', cam: [10.5, 4.2, 62],
+    steps: ['Hold {gas} and {nitro} to catch the plane. Stay in the yellow box under one wing until it says Hooked.', 'Press {brake} to drop behind the plane, cross over, and do the same under the other wing.', 'Drop behind the plane again, line up with the middle, and drive up the ramp with {gas} and {nitro}.'],
+    rules: ['Hook both wings, then get onto the ramp, all within 75 seconds. The ramp stays shut until both wings are hooked.', 'The plane takes off without you, or your car is wrecked. Watch for falling cargo and jeeps.', 'Finish with 14 seconds left: 2 stars. With 28 seconds left: 3 stars.'] },
+  { name: 'Window shopping', task: 'Make 2 jumps, then stop in tower 3', brief: 'Drive out of the window and land in the next tower. Do it twice, then stop in tower 3.', memo: 'Parking validation is not available.', cam: [7.4, 2.7, 64],
+    steps: ['Hold {gas} and {nitro}. Drive around the displays and straight out of the window.', 'In the air, keep the car flat. Hold {gas} to lift the front. Let go to lower it.', 'In tower 3, press {brake}. Stop after the first striped line and before the edge.'],
+    rules: ['Make both jumps, then stop completely in tower 3 before the edge.', 'You jump too slowly and fall short, drive off the last edge, or wreck the car. Displays, walls and landings that are not flat damage it.', 'Stop within 20 m of the edge: 2 stars. Within 8 m: 3 stars.'] },
+  { name: 'Ice breaker', task: 'Outrun the submarine, then jump the gap', brief: 'A submarine is chasing you. Stay ahead of it, reach the ramp and jump the gap.', memo: 'The submarine is also very serious.', cam: [10, 4.4, 62],
+    steps: ['Hold {gas}. Ice is slippery, so steer early.', 'Drive around the dark holes. A red lane means a torpedo is coming, so leave that lane. Halfway, a second submarine comes up through the ice.', 'At the end, drive up the middle of the ramp as fast as you can. Hold {nitro}.'],
+    rules: ['Stay ahead of the submarine for 2,500 m, then jump the gap and land on the other side.', 'The submarine catches you, you fall into the gap, or your car is wrecked. Holes, torpedoes, walls and the second submarine damage it.', 'Land with 45% of the car bar left: 2 stars. With 65% left: 3 stars.'] },
 ];
 // {gas} and friends become the key to press, or the button name on a touch screen.
 const touchy = () => document.body.classList.contains('touch');
 const say = t => t.replace(/\{(\w+)\}/g, (_, k) => `<kbd>${(touchy() ? { gas: 'Gas', brake: 'Brake', left: '←', right: '→', nitro: 'Nitro', act: JOBS[level]?.act } : { gas: '↑', brake: '↓', left: '←', right: '→', nitro: 'Shift', act: 'Space' })[k]}</kbd>`);
 // What the player should do right now, read from the live game state.
+const turn = d => d > 0 ? '{right}' : '{left}';
+// The nearest thing on the car's path, and which way is clear: -1 left, 1 right, 0 nothing there
+function dodge(S, look, half, lag, wide) {
+  const x = S[5] + S[9] * lag, z = S[7]; let best = look, way = 0, what = 0, at = 0, room = 0, hit = 0;
+  for (let i = 1; i < 48; i++) {
+    const o = 64 + i * 12, w = wide(S, o), dz = S[o + 3] - z; if (!w || dz < -3 || dz > best || Math.abs(S[o + 1] - x) > w) continue;
+    best = dz; what = S[o]; at = S[o + 1]; room = w; hit = o; way = x >= S[o + 1] ? 1 : -1; if (Math.abs(S[o + 1] + way * w) > half - 1.2) way = -way;
+  }
+  // Another one right where that would take the car: go the other way if it is free
+  const free = side => { const to = at + side * room; if (Math.abs(to) > half - 1.2) return false; for (let i = 1; i < 48; i++) { const o = 64 + i * 12, w = wide(S, o), dz = S[o + 3] - z; if (w && o !== hit && dz > -5 && dz < look && Math.abs(S[o + 1] - to) < w - .6) return false; } return true; };
+  if (way && !free(way) && free(-way)) way = -way;
+  return { way, what, far: best, stuck: way !== 0 && !free(way) };
+}
 function coach(S) {
-  const z = S[7], x = S[5], v = S[8], e = 64, turn = d => d > 0 ? '{right}' : '{left}';
+  const z = S[7], x = S[5], v = S[8], e = 64;
   if (S[2] === 0 && level) return 'Get ready. Hold {gas}';
-  if (S[27] > .5 && level !== 5 && level !== 1 && level !== 4 && !last_i.gas) return 'Hold {gas}';
   switch (level) {
-    case 0: return S[2] === 0 ? 'Keep holding {gas}' : S[14] >= .8 && S[15] < 6 ? 'Press {act} now' : S[15] >= 3 && S[16] > .03 ? 'Hold {gas} and {nitro}' : S[15] > 5 ? 'Keep holding {gas}' : 'Get ready to press {act}';
-    case 1: { const gap = S[e + 3] - z - 2.2, dx = S[e + 1] - x; if (gap < -3) return 'You passed the truck. Press {brake}'; if (gap > 45) return 'Hold {gas} to catch the truck'; if (gap < 1.2 && Math.abs(dx) < 2.2) return 'Too close. Press {brake}'; if (Math.abs(dx) > 1.6) return `Get behind the truck. Steer ${turn(dx)}`; return gap > 10.5 ? 'Closer. Press {gas}' : 'Good. Stay in the yellow box'; }
-    case 2: { const k = core.curve(2, z + v * .55), n = core.curve(2, z + 75); if (Math.abs(S[30]) > .2) return 'Good. Keep sliding through the bend'; if (Math.abs(k) > .005) return `Hold {act} and steer ${turn(k)}`; return Math.abs(n) > .004 ? `Bend coming. It goes ${n > 0 ? 'right' : 'left'}` : 'Hold {gas}. Stay in the middle'; }
-    case 3: { for (let i = 4; i < 48; i++) { const o = e + i * 12; if (S[o] === 5 && S[o + 7] === 2 && S[o + 3] > z && S[o + 3] < z + 55 && Math.abs(S[o + 1] - x) < 3.4) return 'Parked police car ahead. Steer around it'; } for (let i = 4; i < 48; i++) { const o = e + i * 12; if (S[o] === 5 && S[o + 7] === 1 && Math.abs(S[o + 3] - S[e + 3]) < 5) return `Police car beside the safe. Press ${turn(S[o + 1] - S[e + 1])} and {act}`; } return 'Hold {gas}. Wait for a police car'; }
-    case 4: { const tail = S[e + 3], m = S[21] | 0; if (m === 3) return z > tail - 4 && Math.abs(x) > 2.7 ? 'Both wings done. Press {brake} to drop behind the plane' : Math.abs(x) > 1.8 ? `Steer ${turn(-x)} to line up with the ramp` : 'Hold {gas}. Drive up the ramp';
-      const w = m === 1 ? 11 : m === 2 ? -11 : x < 0 ? -11 : 11, d = tail + 17 - z; if (S[31] > .03 && Math.abs(x - w) < 2.8 && Math.abs(d) < 6.5) return 'Good. Stay in the yellow box'; if (x * w < 0 && z > tail - 6) return 'Press {brake} to drop behind the plane, then cross over'; if (d > 60) return 'Hold {gas} to catch the plane'; if (Math.abs(x - w) > 2.4) return `Steer ${turn(w - x)} to the yellow box`; return d > 5 ? 'Hold {gas}. The yellow box is ahead' : d < -5 ? 'Too far. Press {brake}' : 'Stay in the yellow box'; }
-    case 5: if (S[27] < .5) return S[12] > .12 ? 'Front too high. Press {brake}' : S[12] < -.12 ? 'Front too low. Hold {gas}' : 'The car is flat. Good'; if (z < 447) return 'Hold {gas} and {nitro}. Go around the displays'; if (z < 590 && 632 - z < v * v / 30 + 14) return 'Press {brake} now'; if (z >= 595) return 'Press {brake} and stop here'; return v < 12 ? 'Roll forward past the first yellow line' : 'Slow down. Stop after the first yellow line';
-    default: for (let i = 4; i < 48; i++) { const o = e + i * 12; if (S[o] === 13 && S[o + 3] < z && Math.abs(S[o + 1] - x) < 3.2) { const d = x - S[o + 1]; return `Torpedo behind you. Steer ${turn(Math.abs(d) > .4 ? d : -x || 1)}`; } } return z > 2280 ? Math.abs(x) > 3.5 ? `Steer ${turn(-x)} to the ramp` : 'Hold {gas} and {nitro}. Jump' : z > 1160 && z < 1330 ? 'Submarine coming up ahead. Take the open side' : 'Hold {gas}. Steer around the dark holes';
+    case 0: return S[2] === 0 ? 'Keep holding {gas}' : S[14] >= .8 && S[15] < 6 ? 'Press {act} now' : S[15] >= 3 && S[16] > .03 ? 'Hold {gas} and {nitro}' : S[15] > 5 ? 'Keep holding {gas}' : 'Hold {gas}. Get ready to press {act}';
+    case 1: { const gap = S[e + 3] - z - 2.2, dx = S[e + 1] - x - S[9] * .12, d = dodge(S, 34, 8, .25, (S, o) => S[o] === 4 ? 2.4 : S[o] === 2 ? 3.1 : 0);
+      if (gap < -3) return 'You passed the truck. Press {brake}'; if (d.way) return `${d.what === 4 ? 'Barrel' : 'Car'} ahead. ${d.stuck && d.what === 2 ? 'Press {brake}' : 'Steer ' + turn(d.way)}`; if (Math.abs(x + S[9] * .3) > 6.1) return `Steer ${turn(-x)}, away from the rail`; if (gap < 3 && Math.abs(dx) < 2.6) return 'Too close. Press {brake}'; if (gap > 45) return 'Hold {gas} to catch the truck';
+      if (gap < 20 && v - S[e + 5] > 1.5 + gap * .45) return 'Closing too fast. Press {brake}'; if (Math.abs(dx) > 1.2) return `Get behind the truck. Steer ${turn(dx)}`; return gap > 9 ? 'Closer. Hold {gas}' : v > S[e + 5] + .5 ? 'Good. Let go of {gas} for a moment' : 'Good. Stay in the yellow box'; }
+    case 2: { const k = core.curve(2, z + v * .3), n = core.curve(2, z + 60), side = Math.sign(k), at = (x + S[9] * .25) * side;
+      if (Math.abs(k) > .004) { if (at > 1.5) return `Too far in. Let go of ${turn(k)}`; return v > 31 ? `Too fast. Hold {act}, ${turn(k)} and {brake}` : `Slide. Hold {act} and ${turn(k)}`; }
+      if (Math.abs(x) > 2) return `Steer ${turn(-x)} to the middle`; return Math.abs(n) > .004 && v > 29 ? `Bend to the ${n > 0 ? 'right' : 'left'} coming. Press {brake}` : 'Hold {gas} until the next bend'; }
+    case 3: { const d = dodge(S, 60, 10, .15, (S, o) => S[o] === 5 && S[o + 7] === 2 ? 3.6 : 0); if (d.way) return `Parked police car ahead. Steer ${turn(d.way)}`;
+      for (let i = 4; i < 48; i++) { const o = e + i * 12; if (S[o] === 5 && S[o + 7] === 1 && Math.abs(S[o + 3] - S[e + 3]) < 5) return `Police car beside the safe. Hold ${turn(S[o + 1] - S[e + 1])} and press {act}`; } return 'Hold {gas}. Wait for a police car'; }
+    case 4: { const tail = S[e + 3], pv = S[e + 5], m = S[21] | 0, beside = z > tail - 5;
+      if (S[39] > 0) return 'You are in'; if (m === 3 && !beside) return Math.abs(x) > 1.6 ? `Steer ${turn(-x)} to line up with the ramp` : 'Hold {gas} and {nitro}. Drive up the ramp';
+      const w = m === 1 ? 11 : m === 2 ? -11 : x < 0 ? -11 : 11, d = tail + 17 - z; if (m === 3 || (x * w < 0 && beside)) return Math.abs(x) < 5 ? `Steer ${turn(x)} away from the plane` : m === 3 ? 'Both wings hooked. Press {brake} to drop behind the plane' : 'Press {brake} to drop behind the plane';
+      const c = dodge(S, 24, 24, .15, (S, o) => S[o] === 10 ? 2.8 : 0); if (c.way) return `Cargo ahead. Steer ${turn(c.way)}`;
+      if (Math.abs(x - w) > 2) return `Steer ${turn(w - x)} to the yellow box under the ${w < 0 ? 'left' : 'right'} wing`; if (d > 14) return 'Hold {gas} and {nitro} to catch up'; if (d < -4 || v - pv > 2 + Math.max(0, d) * .7) return 'Too fast. Press {brake}'; return d > 4 ? 'Hold {gas}. The yellow box is just ahead' : 'Good. Stay in the yellow box'; }
+    case 5: { if (S[27] < .5) return S[12] > .08 ? 'Front too high. Let go of {gas}' : S[12] < -.08 ? 'Front too low. Hold {gas}' : 'The car is flat. Good';
+      const d = dodge(S, 46, 9, .12, (S, o) => S[o] === 11 && !S[o + 7] ? 2.9 : 0), left = 630 - z; if (d.way) return `Display ahead. Steer ${turn(d.way)}`; if (z < 447) return Math.abs(x) > 6 ? `Steer ${turn(-x)}, away from the wall` : 'Hold {gas} and {nitro}. Go straight out of the window';
+      if (left < 4) return 'Press {brake} and stop here'; if (v * v / 24 + 5 > left) return 'Press {brake} now'; return v < 9 ? 'Roll closer to the edge. Hold {gas}' : 'Let go of {gas}'; }
+    default: { const wide = (S, o) => S[o] === 14 ? S[o + 9] + 1.7 : S[o] === 16 ? 8.2 : 0, d = dodge(S, 105, 17, .42, wide);
+      if (z > 2300) return Math.abs(x + S[9] * .4) > 2.5 ? `Steer ${turn(-x)} to the ramp` : 'Hold {gas} and {nitro}. Jump';
+      if (d.what === 16) return `Submarine coming up ahead. Steer ${turn(d.way)}`; if (d.way && dodge(S, 60, 17, .42, wide).way) return `Hole ahead. Steer ${turn(d.way)}`;
+      for (let i = 4; i < 48; i++) { const o = e + i * 12; if (S[o] === 13 && S[o + 3] < z && Math.abs(S[o + 1] - x) < 3.2) { const a = x - S[o + 1]; return `Torpedo behind you. Steer ${turn(Math.abs(a) > .4 ? a : -x || 1)}`; } }
+      if (d.way) return `Hole ahead. Steer ${turn(d.way)}`; return S[16] > .3 ? 'Hold {gas} and {nitro}' : 'Hold {gas}'; }
   }
 }
-const WHY = { 1: 'The car is now several cars.', 2: 'The yellow car got there first.', 3: 'You ran out of time.', 4: 'The truck got away.', 5: 'Not enough drift points at the bottom of the hill.', 6: 'Not enough patrol cars wrecked.', 7: 'The plane left without you.', 8: 'You arrived one floor too low.', 9: 'You left the building.', 10: 'You did not clear the gap.', 11: 'The submarine caught you.' };
+const WHY = { 1: 'The car is now several cars.', 2: 'The yellow car got there first.', 3: 'You ran out of time.', 4: 'The truck got away.', 5: 'You needed 6,000 drift points.', 6: 'You reached the bridge with fewer than 12 police cars wrecked.', 7: 'The plane left without you.', 8: 'You arrived one floor too low.', 9: 'You left the building.', 10: 'You did not clear the gap.', 11: 'The submarine caught you.' };
 const NOTES = { 1: 'Perfect launch', 2: 'Wheelspin', 3: 'Slow launch', 4: 'Perfect shift', 5: 'Too early', 6: 'Too late', 7: 'Level landing' };
 const $ = id => document.getElementById(id), fmt = n => Math.round(n).toLocaleString('en');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -188,7 +214,7 @@ function goal(S) {
     case 0: { const g = S[21]; return ['Gap to the yellow car', (g < 0 ? '' : '+') + g.toFixed(1) + ' m', `${Math.max(0, 402 - S[7]) | 0} m to go`]; }
     case 1: return ['Crates', `${S[20]} / 5`, `${t | 0} s left` + (S[31] > .02 ? ', hold it there' : S[67] - S[7] > 14 ? `, truck ${S[67] - S[7] | 0} m ahead` : '')];
     case 2: return ['Drift points', fmt(S[20]) + (S[31] > 5 ? ' +' + fmt(S[31]) : ''), `${fmt(6000)} needed, ${t | 0} s left, x${S[38].toFixed(1)}`];
-    case 3: return ['Patrol cars wrecked', `${Math.min(12, S[20])} / 12`, `${Math.max(0, 2400 - S[7]) | 0} m to the bridge`];
+    case 3: return ['Police cars wrecked', `${Math.min(12, S[20])} / 12`, `${Math.max(0, 2400 - S[7]) | 0} m to the bridge`];
     case 4: return [S[20] < 2 ? 'Wings hooked' : 'Ramp is open', S[20] < 2 ? `${S[20]} / 2` : 'Go up', `Takeoff in ${t | 0} s`];
     case 5: { const n = S[7] < 215 ? 1 : S[7] < 447 ? 2 : 3; return ['Tower', `${n} / 3`, n < 3 ? `${Math.max(0, [170, 385][n - 1] - S[7]) | 0} m to the window` : `${Math.max(0, 637.8 - S[7]) | 0} m to the edge, stop!`]; }
     default: return ['Submarine', `${Math.max(0, S[21]) | 0} m`, `behind you. ${Math.max(0, 2500 - S[7]) | 0} m to the jump`];
@@ -205,7 +231,7 @@ function hud(S, dt) {
 }
 function finish(S) {
   const won = S[2] === 2, t = S[1], k = level, old = best[k] || {}, rec = won && (!old.t || t < old.t); if (won) { best[k] = { s: Math.max(old.s || 0, S[28]), t: Math.min(old.t || 1e9, t) }; try { localStorage.setItem('fast-serious', JSON.stringify(best)) } catch { } }
-  const detail = [() => `${Math.abs(S[21]).toFixed(1)} m ${S[21] > 0 ? 'ahead' : 'behind'}, ${S[20]} perfect moves`, () => `${S[20]} crates of toasters`, () => `${fmt(S[20])} drift points`, () => `${S[20]} patrol cars wrecked` + (won ? `, ${fmt(S[21])} m before the bridge` : ''), () => `${S[20]} of 2 wings hooked`, () => won ? `Stopped ${S[21].toFixed(1)} m from the edge` : `Reached tower ${S[7] < 215 ? 1 : S[7] < 447 ? 2 : 3}`, () => `${Math.max(0, S[7]) | 0} m of ice crossed`][k]();
+  const detail = [() => `${Math.abs(S[21]).toFixed(1)} m ${S[21] > 0 ? 'ahead' : 'behind'}, ${S[20]} perfect moves`, () => `${S[20]} crates of toasters`, () => `${fmt(S[20])} drift points`, () => `${S[20]} police cars wrecked` + (won ? `, ${fmt(S[21])} m before the bridge` : ''), () => `${S[20]} of 2 wings hooked`, () => won ? `Stopped ${S[21].toFixed(1)} m from the edge` : `Reached tower ${S[7] < 215 ? 1 : S[7] < 447 ? 2 : 3}`, () => `${Math.max(0, S[7]) | 0} m of ice crossed`][k]();
   $('eh').textContent = won ? 'Job done' : 'Job not done'; $('ew').textContent = won ? ['Acceptable.', 'Good. Nobody smiled.', 'Flawless. Extremely serious.'][S[28] - 1] : WHY[S[3]]; $('es').innerHTML = stars(S[28]); $('ed').textContent = `${detail}. Time ${t.toFixed(2)} s${rec ? ', a new best' : old.t ? `, best ${old.t.toFixed(2)} s` : ''}.`;
   $('next').hidden = !won || k > 5; $('end').hidden = false; (won && k < 6 ? $('next') : $('again')).focus({ preventScroll: true }); cards();
 }
