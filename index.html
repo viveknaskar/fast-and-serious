@@ -685,7 +685,7 @@ function tip(S) {
       if (d.way) return `Hole ahead. Steer ${turn(d.way)}`; return S[16] > .3 ? 'Hold {gas} and {nitro}' : 'Hold {gas}'; }
   }
 }
-const WHY = { 1: 'The car is now several cars.', 2: 'The yellow car got there first.', 3: 'You ran out of time.', 4: 'The truck got away.', 5: 'You needed 6,000 drift points.', 6: 'You reached the bridge with fewer than 12 police cars wrecked.', 7: 'The plane left without you.', 8: 'You arrived one floor too low.', 9: 'You left the building.', 10: 'You did not clear the gap.', 11: 'The submarine caught you.' };
+const WHY = { 1: 'Your car is wrecked. Too many crashes.', 2: 'The yellow car got there first.', 3: 'You ran out of time.', 4: 'The truck got away.', 5: 'You needed 6,000 drift points.', 6: 'You reached the bridge with fewer than 12 police cars wrecked.', 7: 'The plane left without you.', 8: 'You fell short of the next tower. Go faster before you jump.', 9: 'You drove off the last edge. Brake sooner.', 10: 'You did not clear the gap.', 11: 'The submarine caught you.' };
 const NOTES = { 1: 'Perfect launch', 2: 'Wheelspin', 3: 'Slow launch', 4: 'Perfect shift', 5: 'Too early', 6: 'Too late', 7: 'Level landing' };
 const $ = id => document.getElementById(id), fmt = n => Math.round(n).toLocaleString('en');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
