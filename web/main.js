@@ -11,7 +11,7 @@ const JOBS = [
     rules: ['Reach the bottom of the hill with 6,000 points, within 105 seconds. Longer slides score more per second, up to 4 times.', 'You arrive with fewer points, time runs out, or the rail wrecks your car. Sliding on a straight scores nothing.', '10,000 points: 2 stars. 14,000 points: 3 stars.'] },
   { name: 'Safe driving', brief: 'You are pulling a heavy safe. Swing it into 12 police cars before the bridge.', memo: 'Yes, that is why it is called safe driving.', act: 'Whip', cam: [19, 8.6, 58],
     steps: ['Hold {gas}. Police cars come up behind you.', 'When one is beside the safe, steer toward it and press {act}. The safe swings and hits it.', 'Drive around the police cars parked on the road.'],
-    rules: ['Wreck 12 police cars before the bridge, 2,400 m away. Parked ones count too, if the safe hits them.', 'You reach the bridge with fewer than 12, or your own car is wrecked. Hitting a police car with your car does not count.', '20 police cars: 2 stars. 30 police cars: 3 stars.'] },
+    rules: ['Wreck 12 police cars before the bridge, 2,400 m away. You win as soon as you wreck the 12th. Parked ones count too, if the safe hits them.', 'You reach the bridge with fewer than 12, or your own car is wrecked. Hitting a police car with your car does not count.', 'Wreck the 12th with 600 m left to the bridge: 2 stars. With 1,200 m left: 3 stars.'] },
   { name: 'Endless runway', brief: 'Get your car inside the moving plane before it takes off.', memo: 'Nobody has ever measured this runway.', cam: [10.5, 4.2, 62],
     steps: ['Hold {gas} to catch the plane. Stay in the yellow box under one wing until it says Hooked.', 'Press {brake} to drop behind the plane, cross over, and do the same under the other wing.', 'Drop behind the plane again, line up with the middle, and drive up the ramp.'],
     rules: ['Hook both wings, then drive up the ramp, all within 75 seconds. The ramp stays shut until both wings are hooked.', 'The plane takes off without you, or your car is wrecked. Watch for falling cargo and jeeps.', 'Finish with 14 seconds left: 2 stars. With 28 seconds left: 3 stars.'] },
@@ -188,7 +188,7 @@ function goal(S) {
     case 0: { const g = S[21]; return ['Gap to the yellow car', (g < 0 ? '' : '+') + g.toFixed(1) + ' m', `${Math.max(0, 402 - S[7]) | 0} m to go`]; }
     case 1: return ['Crates', `${S[20]} / 5`, `${t | 0} s left` + (S[31] > .02 ? ', hold it there' : S[67] - S[7] > 14 ? `, truck ${S[67] - S[7] | 0} m ahead` : '')];
     case 2: return ['Drift points', fmt(S[20]) + (S[31] > 5 ? ' +' + fmt(S[31]) : ''), `${fmt(6000)} needed, ${t | 0} s left, x${S[38].toFixed(1)}`];
-    case 3: return ['Patrol cars wrecked', `${S[20]} / 12`, `${Math.max(0, 2400 - S[7]) | 0} m to the bridge`];
+    case 3: return ['Patrol cars wrecked', `${Math.min(12, S[20])} / 12`, `${Math.max(0, 2400 - S[7]) | 0} m to the bridge`];
     case 4: return [S[20] < 2 ? 'Wings hooked' : 'Ramp is open', S[20] < 2 ? `${S[20]} / 2` : 'Go up', `Takeoff in ${t | 0} s`];
     case 5: { const n = S[7] < 215 ? 1 : S[7] < 447 ? 2 : 3; return ['Tower', `${n} / 3`, n < 3 ? `${Math.max(0, [170, 385][n - 1] - S[7]) | 0} m to the window` : `${Math.max(0, 637.8 - S[7]) | 0} m to the edge, stop!`]; }
     default: return ['Submarine', `${Math.max(0, S[21]) | 0} m`, `behind you. ${Math.max(0, 2500 - S[7]) | 0} m to the jump`];
@@ -204,7 +204,7 @@ function hud(S, dt) {
 }
 function finish(S) {
   const won = S[2] === 2, t = S[1], k = level, old = best[k] || {}, rec = won && (!old.t || t < old.t); if (won) { best[k] = { s: Math.max(old.s || 0, S[28]), t: Math.min(old.t || 1e9, t) }; try { localStorage.setItem('fast-serious', JSON.stringify(best)) } catch { } }
-  const detail = [() => `${Math.abs(S[21]).toFixed(1)} m ${S[21] > 0 ? 'ahead' : 'behind'}, ${S[20]} perfect moves`, () => `${S[20]} crates of toasters`, () => `${fmt(S[20])} drift points`, () => `${S[20]} patrol cars wrecked`, () => `${S[20]} of 2 wings hooked`, () => won ? `Stopped ${S[21].toFixed(1)} m from the edge` : `Reached tower ${S[7] < 215 ? 1 : S[7] < 447 ? 2 : 3}`, () => `${Math.max(0, S[7]) | 0} m of ice crossed`][k]();
+  const detail = [() => `${Math.abs(S[21]).toFixed(1)} m ${S[21] > 0 ? 'ahead' : 'behind'}, ${S[20]} perfect moves`, () => `${S[20]} crates of toasters`, () => `${fmt(S[20])} drift points`, () => `${S[20]} patrol cars wrecked` + (won ? `, ${fmt(S[21])} m before the bridge` : ''), () => `${S[20]} of 2 wings hooked`, () => won ? `Stopped ${S[21].toFixed(1)} m from the edge` : `Reached tower ${S[7] < 215 ? 1 : S[7] < 447 ? 2 : 3}`, () => `${Math.max(0, S[7]) | 0} m of ice crossed`][k]();
   $('eh').textContent = won ? 'Job done' : 'Job not done'; $('ew').textContent = won ? ['Acceptable.', 'Good. Nobody smiled.', 'Flawless. Extremely serious.'][S[28] - 1] : WHY[S[3]]; $('es').innerHTML = stars(S[28]); $('ed').textContent = `${detail}. Time ${t.toFixed(2)} s${rec ? ', a new best' : old.t ? `, best ${old.t.toFixed(2)} s` : ''}.`;
   $('next').hidden = !won || k > 5; $('end').hidden = false; (won && k < 6 ? $('next') : $('again')).focus({ preventScroll: true }); cards();
 }

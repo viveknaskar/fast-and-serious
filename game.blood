@@ -36,6 +36,7 @@ pub fn coast(mut s: [f64], dt: f64) {
         if s[ei(i, TYPE)] > 0.0 {
             s[ei(i, EZ)] += s[ei(i, EVZF)] * dt
             if !riding { s[ei(i, EVZF)] *= 1.0 - 0.7 * dt }
+            if s[ei(i, TYPE)] == COP && s[ei(i, STATE)] == 9.0 { tumble(mut s, i, dt) }
         }
     }
 }

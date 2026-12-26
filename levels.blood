@@ -333,6 +333,19 @@ pub fn wreck(mut s: [f64], i: u64) {
     emit(mut s, EV_SMASH, x, z)
 }
 
+/// A wrecked police car flies, bounces and is cleared away.
+pub fn tumble(mut s: [f64], i: u64, dt: f64) {
+    s[ei(i, TIMER)] -= dt
+    s[ei(i, EX)] += s[ei(i, EVXF)] * dt
+    s[ei(i, EY)] += s[ei(i, A)] * dt
+    s[ei(i, A)] -= 20.0 * dt
+    if s[ei(i, EY)] < 0.0 {
+        s[ei(i, EY)] = 0.0
+        s[ei(i, A)] = 0.0 - s[ei(i, A)] * 0.35
+    }
+    if s[ei(i, TIMER)] <= 0.0 { s[ei(i, TYPE)] = 0.0 }
+}
+
 pub fn step_safe(mut s: [f64], c: Input, dt: f64) {
     let _ = walls(mut s, 10.0, 6.0)
     // The safe is a heavy puck on a cable.
@@ -438,17 +451,9 @@ pub fn step_safe(mut s: [f64], c: Input, dt: f64) {
                     hurt(mut s, 8.0, 0.93)
                 }
             } else if st == 9.0 {
-                s[ei(i, TIMER)] -= dt
-                s[ei(i, EX)] += s[ei(i, EVXF)] * dt
                 s[ei(i, EVZF)] *= 1.0 - 1.4 * dt
                 s[ei(i, EZ)] += s[ei(i, EVZF)] * dt
-                s[ei(i, EY)] += s[ei(i, A)] * dt
-                s[ei(i, A)] -= 20.0 * dt
-                if s[ei(i, EY)] < 0.0 {
-                    s[ei(i, EY)] = 0.0
-                    s[ei(i, A)] = 0.0 - s[ei(i, A)] * 0.35
-                }
-                if s[ei(i, TIMER)] <= 0.0 { s[ei(i, TYPE)] = 0.0 }
+                tumble(mut s, i, dt)
             } else if near(s, i, 2.9, 3.0) {
                 hurt(mut s, 20.0, 0.5)
                 wreck(mut s, i)
@@ -468,10 +473,12 @@ pub fn step_safe(mut s: [f64], c: Input, dt: f64) {
     }
     let fin = length(3)
     s[PROGRESS] = clampf(s[PZ] / fin, 0.0, 1.0)
-    if s[PZ] >= fin {
-        let n = s[GOAL_A]
-        if n >= COPS_GOAL { finish(mut s, true, 0.0, stars3(n, 20.0, 30.0)) } else { finish(mut s, false, 6.0, 0.0) }
-    }
+    // The last wreck wins on the spot; stars are for the road still left
+    if s[GOAL_A] >= COPS_GOAL {
+        let left = fin - s[PZ]
+        s[GOAL_B] = left
+        finish(mut s, true, 0.0, stars3(left, 600.0, 1200.0))
+    } else if s[PZ] >= fin { finish(mut s, false, 6.0, 0.0) }
 }
 
 // ── 4. The runway ────────────────────────────────────────────────────────────────────────────

@@ -161,6 +161,19 @@ test "a robot can win the quarter mile" { assert wins(0) == 20 }
 test "a robot can win the truck job" { assert wins(1) >= 12 }
 test "a robot can win the mountain" { assert wins(2) >= 12 }
 test "a robot can win the safe" { assert wins(3) >= 12 }
+/// Reaching the goal used to do nothing until the bridge. One swing can wreck several cars.
+test "the twelfth wreck wins the safe job on the spot" {
+    let s: [f64; 640] = [0.0; 640]
+    setup(mut s, 3, 7919)
+    let n: u64 = 0
+    while n < 18000 && s[GOAL_A] < COPS_GOAL {
+        assert s[STATUS] < 2.0
+        let c = bot(s)
+        step(mut s, c, 1.0 / 120.0)
+        n += 1
+    }
+    assert s[STATUS] == 2.0 && s[STARS] == 3.0 && s[PZ] < 1200.0
+}
 test "a robot can win the runway" { assert wins(4) >= 12 }
 test "a robot can win the towers" { assert wins(5) >= 12 }
 test "a robot can win the ice" { assert wins(6) >= 12 }
