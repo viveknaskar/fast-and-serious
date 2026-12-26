@@ -16,12 +16,10 @@ const flareGeo = new T.TorusGeometry(.47, .07, 8, 22, Math.PI).rotateY(Math.PI /
 function playerCar(i) {
   const C = GARAGE[i], S = SHAPES[C.kind], k = C.kind, g = new T.Group(), shell = new T.Group(), b = new T.Group(), big = k === 'pickup' ? 1.26 : k === 'hatch' ? .95 : 1.03;
   g.add(shell); g.shell = shell; shell.add(b); b.position.y = k === 'pickup' ? .16 : 0;
-  const paint = std(C.paint, .24, .5, { envMapIntensity: 1.3 }), trim = std(C.trim, .3, .35), dark = std('#0d0f10', .6, .2), chrome = std('#d5dadd', .16, 1), glass = std('#0b1216', .06, .6, { envMapIntensity: 1.7 });
+  const paint = carPaint(C.paint), trim = std(C.trim, .3, .35), dark = std('#0d0f10', .6, .2), chrome = std('#d5dadd', .16, 1), glass = std('#0b1216', .06, .6, { envMapIntensity: 1.7 });
   const nose = Math.max(...S.body.map(p => p[p.length - 2])) + .05, tail = Math.min(...S.body.map(p => p[0])) - .05, hw = S.w / 2, both = (f, d) => { for (const s of [-1, 1]) f(s * d, s); };
   const round = (r, mat, x, y, z, d = .1) => { mesh(cyl(r, r, d, 22), mat, x, y, z, b).rotation.x = Math.PI / 2; };
-  mesh(profile(k + 'b', S.body, S.w, .06, [.62, .2], { at: S.at, r: .43, y: .36, low: .26 }), paint, 0, 0, 0, b);
-  mesh(profile(k + 'c', S.cab, S.w - .22, .03, [.95, .34]), glass, 0, 0, 0, b);
-  mesh(profile(k + 'r', S.roof, S.w - .46, .04, [.95, .25]), k === 'hatch' ? trim : paint, 0, 0, 0, b);
+  coachwork(k, S, paint, k === 'hatch' ? trim : paint, glass, b); contact(g, S.w, nose - tail);
   mesh(box(S.w - .12, .12, nose - tail - .4), dark, 0, .3, -(nose + tail) / 2, b);
   both(x => { mesh(box(.03, .5, .025), dark, x, .67, -.72, b); mesh(box(.03, .5, .025), dark, x, .67, .62, b); mesh(box(.035, .04, .2), chrome, x, .8, .42, b); mesh(box(.2, .13, .12), paint, x * 1.06, S.cab[0][1] + .12, -.72, b); mesh(box(.05, .09, S.at[0] - S.at[1] - 1), dark, x, .3, -.02, b); }, hw);
   mesh(box(.5, .13, .03), std('#e9e6d8', .7), 0, .48, -tail + .06, b);
@@ -33,7 +31,7 @@ function playerCar(i) {
   } else if (k === 'gt') {
     both(x => { const l = mesh(box(.5, .06, .1), glow('#eaf6ff', 3.4), x, .62, -nose + .2, b); l.rotation.y = -Math.sign(x) * .35; mesh(box(.05, .1, 2.3), trim, x * 1.52, .44, 0, b); mesh(box(.04, .2, .42), dark, x * 1.5, .66, 1.02, b); }, .65);
     mesh(box(1.3, .15, .1), dark, 0, .38, -nose + .02, b); mesh(box(1.9, .05, .3), dark, 0, .25, -nose + .1, b); mesh(box(1.62, .07, .08), glow('#ff1a10', 3), 0, .76, -tail - .02, b); mesh(box(1.4, .2, .16), dark, 0, .36, -tail - .02, b);
-    const w = mesh(box(1.6, .05, .3), paint, 0, 1.04, 2.02, b); w.rotation.x = -.22; for (let n = 0; n < 4; n++) mesh(box(1.0 - n * .07, .03, .07), dark, 0, 1.17 - n * .055, .98 + n * .2, b); both(x => { mesh(box(.28, .03, .34), dark, x, .82, -1.2, b).rotation.x = -.1; }, .42);
+    const w = mesh(box(1.6, .05, .3), paint, 0, 1.04, 2.02, b); w.rotation.x = -.22; for (let n = 0; n < 4; n++) mesh(box(1.0 - n * .07, .03, .07), dark, 0, 1.17 - n * .055, .98 + n * .2, b); both(x => { mesh(box(.26, .03, .3), dark, x, .8, -1.2, b).rotation.x = -.09; }, .42);
   } else if (k === 'hatch') {
     both(x => { round(.16, glow('#fff3d6', 3), x, .74, -nose + .01); round(.2, chrome, x, .74, -nose + .05); mesh(box(.14, .4, .08), glow('#ff1a10', 2.4), x * 1.16, .84, -tail - .02, b); }, .62); mesh(box(.8, .15, .08), dark, 0, .74, -nose + .03, b); mesh(box(1.64, .17, .14), trim, 0, .46, -nose, b); mesh(box(1.64, .17, .14), trim, 0, .46, -tail - .03, b);
     both(x => { mesh(box(.03, .1, 2.5), trim, x, .56, 0, b); }, hw + .005); mesh(box(1.3, .05, .34), trim, 0, 1.6, 1.62, b); both(x => { mesh(box(.05, .06, 1.5), chrome, x, 1.66, .55, b); }, .5); for (const z of [.1, .95]) mesh(box(1.12, .05, .06), chrome, 0, 1.69, z, b); mesh(box(.8, .2, .6), std('#8a5a36', .8), 0, 1.81, .52, b); round(.13, trim, 0, .98, -1.2, .1);

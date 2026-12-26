@@ -1,19 +1,26 @@
 // ── Jobs: words, scoring text and per-job camera ───────────────────────────────────────────────
 const JOBS = [
   { name: 'Quarter mile', brief: 'Beat the yellow car to the finish line.', memo: 'Risk level: moderate. Please sign for the nitro.', act: 'Shift up', cam: [6.6, 2.3, 60],
-    steps: ['Hold {gas} during the countdown, and keep holding it.', 'Watch the white bar. When it reaches green, press {act} to change gear. Do this five times.', 'From gear 3, also hold {nitro} for extra speed.'] },
+    steps: ['Hold {gas} during the countdown, and keep holding it.', 'Watch the white bar. When it reaches green, press {act} to change gear. Do this five times.', 'From gear 3, also hold {nitro} for extra speed.'],
+    rules: ['Cross the finish line before the yellow car.', 'The yellow car gets there first. Changing gear too early slows you down.', 'A good start and each gear change in the green is a perfect move. 4 perfect moves: 2 stars. 5 or more: 3 stars.'] },
   { name: 'The truck job', brief: 'Collect 5 crates from the moving truck before time runs out.', memo: 'Contents: toasters. We did not choose the cargo.', cam: [8.6, 3.3, 60],
-    steps: ['Hold {gas} to catch the truck.', 'Stay in the yellow box behind it for 2 seconds. You get one crate.', 'The truck changes lanes. Follow it with {left} {right}. Do not hit it, other cars or barrels.'] },
+    steps: ['Hold {gas} to catch the truck.', 'Stay in the yellow box behind it for 2 seconds. You get one crate.', 'The truck changes lanes. Follow it with {left} {right}. Do not hit it, other cars or barrels.'],
+    rules: ['Collect 5 crates in 85 seconds.', 'Time runs out, the truck gets 320 m ahead, or crashes wreck your car.', 'Finish with 25 seconds left: 2 stars. With 50 seconds left: 3 stars.'] },
   { name: 'Sideways pass', brief: 'Slide around the bends to score 6,000 points before the bottom of the hill.', memo: 'Tyres are deducted from your pay.', act: 'Slide', cam: [7.6, 3, 62],
-    steps: ['Hold {gas} on the straight parts.', 'In a bend, hold {act} and steer the same way as the bend. That is a slide, and it scores points.', 'Do not touch the guard rail. You lose the points from that slide.'] },
+    steps: ['Hold {gas} on the straight parts.', 'In a bend, hold {act} and steer the same way as the bend. That is a slide, and it scores points.', 'Do not touch the guard rail. You lose the points from that slide.'],
+    rules: ['Reach the bottom of the hill with 6,000 points, within 105 seconds. Longer slides score more per second, up to 4 times.', 'You arrive with fewer points, time runs out, or the rail wrecks your car. Sliding on a straight scores nothing.', '10,000 points: 2 stars. 14,000 points: 3 stars.'] },
   { name: 'Safe driving', brief: 'You are pulling a heavy safe. Swing it into 12 police cars before the bridge.', memo: 'Yes, that is why it is called safe driving.', act: 'Whip', cam: [19, 8.6, 58],
-    steps: ['Hold {gas}. Police cars come up behind you.', 'When one is beside the safe, steer toward it and press {act}. The safe swings and hits it.', 'Drive around the police cars parked on the road.'] },
+    steps: ['Hold {gas}. Police cars come up behind you.', 'When one is beside the safe, steer toward it and press {act}. The safe swings and hits it.', 'Drive around the police cars parked on the road.'],
+    rules: ['Wreck 12 police cars before the bridge, 2,400 m away. Parked ones count too, if the safe hits them.', 'You reach the bridge with fewer than 12, or your own car is wrecked. Hitting a police car with your car does not count.', '20 police cars: 2 stars. 30 police cars: 3 stars.'] },
   { name: 'Endless runway', brief: 'Get your car inside the moving plane before it takes off.', memo: 'Nobody has ever measured this runway.', cam: [10.5, 4.2, 62],
-    steps: ['Hold {gas} to catch the plane. Stay in the yellow box under one wing until it says Hooked.', 'Press {brake} to drop behind the plane, cross over, and do the same under the other wing.', 'Drop behind the plane again, line up with the middle, and drive up the ramp.'] },
+    steps: ['Hold {gas} to catch the plane. Stay in the yellow box under one wing until it says Hooked.', 'Press {brake} to drop behind the plane, cross over, and do the same under the other wing.', 'Drop behind the plane again, line up with the middle, and drive up the ramp.'],
+    rules: ['Hook both wings, then drive up the ramp, all within 75 seconds. The ramp stays shut until both wings are hooked.', 'The plane takes off without you, or your car is wrecked. Watch for falling cargo and jeeps.', 'Finish with 14 seconds left: 2 stars. With 28 seconds left: 3 stars.'] },
   { name: 'Window shopping', brief: 'Jump from tower to tower, then stop before the last edge.', memo: 'Parking validation is not available.', cam: [7.4, 2.7, 64],
-    steps: ['Hold {gas} and {nitro}. Drive around the displays and straight out of the window.', 'In the air, keep the car flat. {gas} lifts the front. {brake} lowers it.', 'In tower 3, press {brake} and stop between the two yellow lines.'] },
+    steps: ['Hold {gas} and {nitro}. Drive around the displays and straight out of the window.', 'In the air, keep the car flat. {gas} lifts the front. {brake} lowers it.', 'In tower 3, press {brake} and stop between the two yellow lines.'],
+    rules: ['Make both jumps, then stop completely in tower 3 before the edge.', 'You jump too slowly and fall short, drive off the last edge, or wreck the car on displays and hard landings.', 'Stop within 20 m of the edge: 2 stars. Within 8 m: 3 stars.'] },
   { name: 'Ice breaker', brief: 'A submarine is chasing you. Reach the ramp and jump the gap.', memo: 'The submarine is also very serious.', cam: [10, 4.4, 62],
-    steps: ['Hold {gas}. Ice is slippery, so steer early.', 'Drive around the dark holes. A red lane means a torpedo is coming, so leave that lane.', 'At the end, drive up the middle of the ramp as fast as you can. Hold {nitro}.'] },
+    steps: ['Hold {gas}. Ice is slippery, so steer early.', 'Drive around the dark holes. A red lane means a torpedo is coming, so leave that lane.', 'At the end, drive up the middle of the ramp as fast as you can. Hold {nitro}.'],
+    rules: ['Stay ahead of the submarine for 2,500 m, then jump the gap and land on the other side.', 'The submarine catches you, you fall into the gap, or your car is wrecked. Holes and torpedoes damage it.', 'Land with 45% of the car bar left: 2 stars. With 80% left: 3 stars.'] },
 ];
 // {gas} and friends become the key to press, or the button name on a touch screen.
 const touchy = () => document.body.classList.contains('touch');
@@ -53,11 +60,11 @@ async function loadCore() {
 }
 
 // ── Scene ──────────────────────────────────────────────────────────────────────────────────────
-let gl, scene, cam, sun, hemi, head, sky3, level = -1, W, hero, cable, pmrem, envs = {}, seenW = 0, seenH = 0, mirror;
+let sharp = 1.75, gl, scene, cam, sun, hemi, head, sky3, level = -1, W, hero, cable, pmrem, envs = {}, seenW = 0, seenH = 0, mirror;
 const slots = Array.from({ length: 48 }, () => ({ key: '', obj: null })), pool = {};
 function initScene() {
   gl = new T.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' }); gl.outputEncoding = T.sRGBEncoding; gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12;
-  gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; scene = new T.Scene(); cam = new T.PerspectiveCamera(60, 1, .1, 2600); mirror = new T.PerspectiveCamera(48, 2.6, .5, 2600);
+  gl.shadowMap.enabled = true; initPost(gl); gl.shadowMap.type = T.PCFSoftShadowMap; scene = new T.Scene(); cam = new T.PerspectiveCamera(60, 1, .1, 2600); cam.layers.enable(1); mirror = new T.PerspectiveCamera(48, 2.6, .5, 2600);
   sun = new T.DirectionalLight('#fff', 2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 50, bottom: -26, near: 1, far: 260 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; hemi = new T.HemisphereLight('#fff', '#888', 1);
   head = new T.SpotLight('#ffe9c8', 0, 75, .5, .7, 1.1); scene.add(sun, sun.target, hemi, head, head.target); pmrem = new T.PMREMGenerator(gl);
   setCar(chosen);
@@ -66,25 +73,25 @@ function initScene() {
 const fleet = []; let chosen = 0, picky = false; // picky: the player has picked a car before
 try { const c = localStorage.getItem('fast-serious-car'); if (c !== null && GARAGE[+c]) { chosen = +c; picky = true; } } catch { }
 function setCar(i) { chosen = (i + GARAGE.length) % GARAGE.length; if (hero) hero.visible = false; hero = fleet[chosen]; if (!hero) { hero = fleet[chosen] = playerCar(chosen); scene.add(hero); } hero.visible = true; }
-function resize() { const w = innerWidth, h = innerHeight; if (w === seenW && h === seenH) return; seenW = w; seenH = h; gl.setPixelRatio(Math.min(devicePixelRatio, 1.75)); gl.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+function resize() { const w = innerWidth, h = innerHeight; if (w === seenW && h === seenH) return; seenW = w; seenH = h; gl.setPixelRatio(Math.min(devicePixelRatio, sharp)); gl.setSize(w, h, false); post?.size(gl.domElement.width, gl.domElement.height); cam.aspect = w / h; cam.updateProjectionMatrix(); }
 function enter(l) {
   if (l === level) return; level = l; W = WORLDS[l]; seed = 77 + l * 13;
   if (world) { scene.remove(world); scene.remove(sky3); world.traverse(o => { if (o.isInstancedMesh || (o.geometry && !Object.values(geos).includes(o.geometry))) o.geometry.dispose(); }); }
   for (const s of slots) { if (s.obj) s.obj.visible = false; s.key = ''; s.obj = null; } for (const k in pool) { pool[k].forEach(o => scene.remove(o)); delete pool[k]; }
-  buildPath(l, W.len, W.slope || 0); world = new T.Group(); W.build(); scene.add(world);
-  const d = new T.Vector3(...W.sun).normalize(); W.dir = d; sky3 = sky(W.sky, d, W.sunC, W.sunSize); if (l === 1) sky3.add(hills('#9a5b5c', 95, 120, 1150)); if (l === 2) sky3.add(hills('#1b3a4c', 330, 140, 1200, -400), hills('#122c3b', 210, 120, 900, -400)); if (l === 6) sky3.add(hills('#b9d9e5', 95, 90, 1200)); if (l === 4) sky3.add(hills('#1f2436', 60, 80, 1200)); scene.add(sky3);
+  buildPath(l, W.len, W.slope || 0); world = new T.Group(); shiny = []; W.build(); scene.add(world);
+  const d = new T.Vector3(...W.sun).normalize(); W.dir = d; sky3 = sky(W.sky, d, W.sunC, W.sunSize); if (l === 1) sky3.add(hills('#9a5b5c', 95, 120, 1150)); if (l === 2) sky3.add(hills('#1b3a4c', 330, 140, 1200, -400), hills('#122c3b', 210, 120, 900, -400)); if (l === 6) sky3.add(hills('#b9d9e5', 95, 90, 1200)); if (l === 4) sky3.add(hills('#1f2436', 60, 80, 1200)); if (W.night) sky3.add(starfield(l === 2 ? 500 : 900)); else sky3.add(clouds(...[, ['#ffd9b8', '#c9768a', 7, .7], , ['#ffffff', '#dfeaf0', 8, .95], , ['#ffe9cf', '#dba38a', 7, .75], ['#ffffff', '#d3e4ec', 8, .85]][l])); scene.add(sky3);
   gl.toneMappingExposure = W.exp || 1.12; scene.fog = new T.Fog(W.fog[0], W.fog[1], W.fog[2]); sun.color.set(W.sunC); sun.intensity = W.sunI; hemi.color.set(W.hemi[0]); hemi.groundColor.set(W.hemi[1]); hemi.intensity = W.hemi[2]; head.intensity = W.night ? 3.2 : 0;
-  if (!envs[l]) { const es = new T.Scene(), g = sky3.clone(); g.scale.setScalar(.03); es.add(g); envs[l] = pmrem.fromScene(es, .02).texture; } scene.environment = envs[l];
+  if (!envs[l]) { const es = new T.Scene(), g = sky3.clone(); g.scale.setScalar(.03); es.add(g); for (const [x, y, z, w, d] of [[-9, 14, 0, 2.2, 30], [9, 14, 0, 2.2, 30], [0, 18, -16, 14, 2]]) { const p = new T.Mesh(new T.BoxGeometry(w, .1, d), new T.MeshBasicMaterial({ fog: false })); p.material.color.setScalar(W.night ? 5 : 1.1); p.position.set(x, y, z); es.add(p); } envs[l] = pmrem.fromScene(es, .02).texture; } scene.environment = envs[l];
 }
 
 // ── Particles ──────────────────────────────────────────────────────────────────────────────────
 const fx = (() => {
   const N = 700, g = new T.BufferGeometry(), pos = new Float32Array(N * 3), col = new Float32Array(N * 4), size = new Float32Array(N), p = Array.from({ length: N }, () => ({ life: 0 })); let at_ = 0;
   g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('tint', new T.BufferAttribute(col, 4)); g.setAttribute('size', new T.BufferAttribute(size, 1));
-  const points = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { h: { value: 700 } }, vertexShader: 'attribute vec4 tint;attribute float size;uniform float h;varying vec4 v;void main(){v=tint;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(size*h/max(-p.z,.4),h*.5);}', fragmentShader: 'varying vec4 v;void main(){float d=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,.15,d)*v.a;if(a<.01)discard;gl_FragColor=vec4(v.rgb,a);}' })); points.frustumCulled = false; const c = new T.Color();
+  const points = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { h: { value: 700 }, lin: { value: 0 } }, vertexShader: 'attribute vec4 tint;attribute float size;uniform float h;varying vec4 v;void main(){v=tint;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(size*h/max(-p.z,.4),h*.5);}', fragmentShader: 'varying vec4 v;uniform float lin;void main(){float d=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,.15,d)*v.a;if(a<.01)discard;gl_FragColor=vec4(lin>0.?pow(v.rgb,vec3(2.2))*lin:v.rgb,a);}' })); points.frustumCulled = false; const c = new T.Color();
   function add(x, y, z, vx, vy, vz, o) { const q = p[at_ = (at_ + 1) % N]; c.set(o.c); Object.assign(q, { x, y, z, vx, vy, vz, life: o.life, max: o.life, s: o.s, grow: o.grow || 0, g: o.g || 0, a: o.a ?? .5, r: c.r ** .45, gg: c.g ** .45, b: c.b ** .45, drag: o.drag ?? 1 }); }
   return { points, add, burst(x, y, z, n, sp, o) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, e = Math.random(), k = sp * (.3 + Math.random()); add(x, y, z, Math.cos(a) * k, e * k * .9, Math.sin(a) * k, { ...o, c: Array.isArray(o.c) ? o.c[Math.random() * o.c.length | 0] : o.c }); } },
-    step(dt) { points.material.uniforms.h.value = gl.domElement.height * .9; for (let i = 0; i < N; i++) { const q = p[i]; if (q.life > 0) { q.life -= dt; q.vy -= q.g * dt; const k = 1 - q.drag * dt; q.vx *= k; q.vz *= k; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; const u = Math.max(0, q.life / q.max); pos.set([q.x, q.y, q.z], i * 3); col.set([q.r, q.gg, q.b, q.a * u], i * 4); size[i] = q.s + q.grow * (1 - u); } else size[i] = 0, col[i * 4 + 3] = 0; } g.attributes.position.needsUpdate = g.attributes.tint.needsUpdate = g.attributes.size.needsUpdate = true; } };
+    step(dt) { points.material.uniforms.h.value = gl.domElement.height * .9; points.material.uniforms.lin.value = post ? 1.15 : 0; for (let i = 0; i < N; i++) { const q = p[i]; if (q.life > 0) { q.life -= dt; q.vy -= q.g * dt; const k = 1 - q.drag * dt; q.vx *= k; q.vz *= k; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; const u = Math.max(0, q.life / q.max); pos.set([q.x, q.y, q.z], i * 3); col.set([q.r, q.gg, q.b, q.a * u], i * 4); size[i] = q.s + q.grow * (1 - u); } else size[i] = 0, col[i * 4 + 3] = 0; } g.attributes.position.needsUpdate = g.attributes.tint.needsUpdate = g.attributes.size.needsUpdate = true; } };
 })();
 const FIRE = { c: ['#ffd27a', '#ff8a2c', '#ff4a1c'], s: .5, life: .6, a: 1, g: 6 }, SMOKE = { c: '#8d8f90', s: 1, grow: 4, life: 1.3, a: .32, g: -.6 }, ICE = { c: ['#ffffff', '#cfeef8', '#9fd0e2'], s: .5, life: 1.3, a: .95, g: 13 };
 
@@ -103,8 +110,16 @@ let last_i = {}, robot = false;
 // ── Drawing the buffer ─────────────────────────────────────────────────────────────────────────
 const q1 = {}, q2 = {}, tmp = new T.Vector3();
 function take(key, make) { const l = pool[key] ||= []; let o = l.find(o => !o.busy); if (!o) { o = make(); l.push(o); scene.add(o); } o.busy = true; o.visible = true; return o; }
+// Quarter mile only: streaks of light that stand still in the world and stretch with speed
+let lines; const LINES = Array.from({ length: 90 }, (_, i) => ({ s: Math.random() * 110, x: (i % 2 ? 1 : -1) * (4.6 + Math.random() * 7), y: .3 + Math.random() * 5.5 }));
+function streaks(z, v, k) {
+  if (!lines) { if (!k) return; lines = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ color: '#dcecff', transparent: true, depthWrite: false, blending: T.AdditiveBlending }), LINES.length); lines.frustumCulled = false; scene.add(lines); }
+  lines.visible = k > .05; if (!lines.visible) return; lines.material.opacity = .42 * k;
+  LINES.forEach((o, i) => { const q = at(z - 8 + (((o.s - z) % 110) + 110) % 110, o.x, o.y, q2); lines.setMatrixAt(i, M4.makeScale(.022, .022, .5 + v * .075).setPosition(q.x, q.y, q.z)); }); lines.instanceMatrix.needsUpdate = true;
+}
 function draw(dt) {
   const S = core.view(), l = level, t = clock, v = S[8], live = S[2] === 1; let cops = false;
+  now.value = t; hero.blob.visible = S[27] > .5;
   // Player
   at(S[7], S[5], S[6], q1); hero.position.set(q1.x, q1.y, q1.z); const acc_ = (v - (prev.v ?? v)) / Math.max(dt, .001); prev.v = v; prev.ap = (prev.ap || 0) + (Math.max(-20, Math.min(20, acc_)) * .0032 - (prev.ap || 0)) * Math.min(1, 8 * dt);
   hero.rotation.set(S[12] - (S[7] > 0 ? Math.atan(W.slope || 0) : 0), -(q1.h + S[11]), 0, 'YXZ'); hero.shell.rotation.set(prev.ap, 0, Math.max(-.09, Math.min(.09, S[9] * .008 + S[30] * .05))); hero.shell.position.y = Math.sin(t * 31) * .004 * Math.min(1, v / 20);
@@ -137,17 +152,18 @@ function draw(dt) {
   if (l === 0) W.bulbs.forEach((b, i) => { const c = S[4], on = S[2] === 0 ? (i < 3 && c < 3 - i * .9) : i === 3; b.material.emissiveIntensity = on ? 5 : .05; });
   events(S);
   // Camera rides the road a fixed distance back
-  const [cd, ch, fov] = JOBS[l].cam, boost = S[17] > 0 ? 1 : 0, k = Math.min(1, 7 * dt); if (!camS.k) { camS.x = S[5]; camS.y = q1.y; camS.k = 1; camS.f = fov; camS.d = cd; } camS.x += (S[5] - camS.x) * k; camS.y += (q1.y - camS.y) * Math.min(1, (S[27] > .5 ? 14 : 7) * dt); camS.f += (fov + v * .24 + boost * 9 - camS.f) * Math.min(1, 3 * dt); camS.d += (cd + v * .012 + boost - camS.d) * Math.min(1, 3 * dt);
+  const [cd, ch, fov] = JOBS[l].cam, boost = S[17] > 0 ? 1 : 0, k = Math.min(1, 7 * dt); if (!camS.k) { camS.x = S[5]; camS.y = q1.y; camS.k = 1; camS.f = fov; camS.d = cd; } camS.x += (S[5] - camS.x) * k; camS.y += (q1.y - camS.y) * Math.min(1, (S[27] > .5 ? 14 : 7) * dt); const rush = l === 0 && mode === 'play' && live ? Math.max(0, Math.min(1, (v - 10) / 50)) : 0; streaks(S[7], v, calm ? 0 : rush); camS.f += (fov + v * .24 + boost * 9 + (calm ? 0 : rush * 14) - camS.f) * Math.min(1, 3 * dt); camS.d += (cd + v * .012 + boost - rush * 1.6 - camS.d) * Math.min(1, 3 * dt);
   const lim = W.half - .8, narrow = Math.max(1, Math.min(1.45, 1.15 / cam.aspect)), cx = l === 5 ? Math.max(-lim, Math.min(lim, camS.x * .9)) : camS.x * .88;
   if (mode === 'garage') { // showroom: the car turns, the camera stays
     hero.rotation.set(0, calm ? 2.5 : clock * .45 + 2.4, 0); const wide = Math.max(1, 1.25 / cam.aspect), r = 7.2 * wide; at(S[7] - r, 0, 0, q2); cam.position.set(q2.x, 2.5, q2.z); cam.lookAt(q1.x, seenH < 520 ? .5 : -.55 * wide, q1.z); if (cam.fov !== 46) { cam.fov = 46; cam.updateProjectionMatrix(); } camS.k = 0;
   } else if (S[2] >= 2 || mode === 'menu') { orbit += dt * (mode === 'menu' ? .1 : .3); const w = mode === 'menu' ? .75 * Math.sin(orbit) : Math.min(1.1, endT * .3), r = camS.d * (l === 5 ? 1 : 1.05) * narrow; const a = q1.h + w; cam.position.set(q1.x - Math.sin(a) * r, camS.y + ch * (l === 5 ? .9 : .82), q1.z + Math.cos(a) * r); if (l === 5) { at(S[7] - camS.d, cx, 0, q2); cam.position.set(q2.x, camS.y + ch, q2.z); } if (l === 2 && mode === 'menu') { at(S[7] - camS.d, camS.x * .8, 0, q2); cam.position.set(q2.x, q1.y + ch, q2.z); } if (l === 4 && S[2] === 2) hero.visible = true; cam.lookAt(q1.x, camS.y + (mode === 'menu' ? .2 : .9), q1.z); }
-  else { at(S[7] - camS.d * narrow, cx, 0, q2); cam.position.set(q2.x, camS.y + ch * (narrow > 1.2 ? 1.2 : 1) + (W.slope ? W.slope * camS.d * .6 : 0), q2.z); at(S[7] + 9, camS.x * .94, 0, q2); cam.lookAt(q2.x, camS.y + (S[27] > .5 ? 1.0 : -.8) - (W.slope || 0) * 9, q2.z); }
+  else { at(S[7] - camS.d * narrow, cx, 0, q2); cam.position.set(q2.x, camS.y + (ch - rush * .85) * (narrow > 1.2 ? 1.2 : 1) + (W.slope ? W.slope * camS.d * .6 : 0), q2.z); at(S[7] + 9, camS.x * .94, 0, q2); cam.lookAt(q2.x, camS.y + (S[27] > .5 ? 1.0 : -.8) - (W.slope || 0) * 9, q2.z); }
+  if (rush > .4 && !calm) { const r = (rush - .4) * (boost ? .07 : .035); cam.position.x += (Math.random() - .5) * r; cam.position.y += (Math.random() - .5) * r; }
   if (shake > 0 && !calm) { cam.position.x += (Math.random() - .5) * shake; cam.position.y += (Math.random() - .5) * shake; shake = Math.max(0, shake - dt * 1.6); } if (Math.abs(cam.fov - camS.f) > .02) { cam.fov = Math.min(100, camS.f); cam.updateProjectionMatrix(); }
   sun.target.position.set(q1.x - wx * 12, q1.y, q1.z - wz * 12); sun.position.copy(sun.target.position).addScaledVector(W.dir, 120); sky3.position.copy(cam.position); fx.step(dt);
-  gl.setViewport(0, 0, seenW, seenH); gl.setScissorTest(false); gl.render(scene, cam);
+  gl.setViewport(0, 0, seenW, seenH); gl.setScissorTest(false); if (post) post.render(scene, cam, calm || mode !== 'play' ? 0 : Math.min(1, rush * .8 + boost * .35), W.night); else gl.render(scene, cam);
   if (l === 6 && mode === 'play' && S[2] === 1) { // rear-view mirror, so the submarine is not just a number
-    const w = Math.min(300, seenW * .42), h = w / 2.6, y = seenH - h - (seenW < 760 ? 250 : 16), x = (seenW - w) / 2; mirror.position.set(q1.x, q1.y + 2.6, q1.z); mirror.lookAt(q1.x + wx * 30, q1.y + 1.6, q1.z + wz * 30); hero.visible = false; gl.shadowMap.autoUpdate = false; gl.setViewport(x, y, w, h); gl.setScissor(x, y, w, h); gl.setScissorTest(true); gl.render(scene, mirror); gl.setScissorTest(false); gl.shadowMap.autoUpdate = true; hero.visible = true; }
+    const w = Math.min(300, seenW * .42), h = w / 2.6, y = seenH - h - (seenW < 760 ? 250 : 16), x = (seenW - w) / 2; mirror.position.set(q1.x, q1.y + 2.6, q1.z); mirror.lookAt(q1.x + wx * 30, q1.y + 1.6, q1.z + wz * 30); hero.visible = false; gl.shadowMap.autoUpdate = false; if (post) { for (const m of shiny) m.visible = true; post.inset(scene, mirror, w, h); } gl.setViewport(x, y, w, h); gl.setScissor(x, y, w, h); gl.setScissorTest(true); post ? post.showInset() : gl.render(scene, mirror); gl.setScissorTest(false); gl.shadowMap.autoUpdate = true; hero.visible = true; }
   if (mode === 'play') snd.drive(S[2] === 0 && l !== 0 ? .15 : S[14], last_i.gas || 0, v, slide * Math.min(1, v / 10), boost, cops && S[2] < 2); hud(S, dt);
 }
 function events(S) {
@@ -196,7 +212,7 @@ const stars = n => [1, 2, 3].map(i => `<svg viewBox="0 0 24 24" class="${i <= n 
 function cards() { $('jobs').innerHTML = JOBS.map((j, i) => `<button id="job${i}" role="option" aria-selected="${i === picked}" data-i="${i}"><b>${j.name}</b><span class="stars">${stars(best[i]?.s)}</span></button>`).join(''); }
 function pick(i, build = true) { picked = (i + 7) % 7; const j = JOBS[picked]; $('bt').textContent = j.name; $('bb').textContent = j.brief; $('bm').textContent = j.memo; cards(); $('job' + picked).scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (build) { $('fade').style.opacity = 1; clearTimeout(pick.t); pick.t = setTimeout(() => { start(picked, 'menu'); $('fade').style.opacity = 0; }, 130); } }
 const seen = {};
-function howto(i) { clearTimeout(pick.t); $('fade').style.opacity = 0; snd.start(); snd.quiet(); picked = i; start(i, 'brief'); const j = JOBS[i]; $('ht').textContent = j.name; $('hb').textContent = j.brief; $('hs').innerHTML = j.steps.map(t => `<li>${say(t)}</li>`).join(''); $('how').hidden = false; $('begin').focus({ preventScroll: true }); }
+function howto(i) { clearTimeout(pick.t); $('fade').style.opacity = 0; snd.start(); snd.quiet(); picked = i; start(i, 'brief'); const j = JOBS[i]; $('ht').textContent = j.name; $('hb').textContent = j.brief; $('hs').innerHTML = j.steps.map(t => `<li>${say(t)}</li>`).join(''); $('hr').innerHTML = ['You win', 'You lose', 'Stars'].map((n, k) => `<dt>${n}</dt><dd>${j.rules[k]}</dd>`).join(''); $('hk').innerHTML = [['{gas}', 'Gas'], ['{brake}', 'Brake'], ['{left} {right}', 'Steer'], ...(j.act ? [['{act}', j.act]] : []), ['{nitro}', 'Nitro']].map(([k, n]) => `<span>${say(k)}${touchy() && n !== 'Steer' ? '' : ' ' + n}</span>`).join(''); $('how').hidden = false; $('begin').focus({ preventScroll: true }); }
 let back = 'menu', before = 0;
 function garage(from) { clearTimeout(pick.t); $('fade').style.opacity = 0; snd.start(); snd.quiet(); back = from; before = chosen; start(5, 'garage'); showCar(chosen); $('use').textContent = from === 'job' ? 'Use this car and go' : 'Use this car'; $('use').focus({ preventScroll: true }); }
 function showCar(i) {
@@ -228,7 +244,9 @@ function wire() {
   for (const b of document.querySelectorAll('#pad button')) { const k = b.dataset.k, on = e => { touch[k] = true; if (k === 'act') tapped = true; b.classList.add('dn'); try { b.setPointerCapture(e.pointerId) } catch { } e.preventDefault(); }, off = () => { touch[k] = false; b.classList.remove('dn'); }; b.addEventListener('pointerdown', on); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, off); b.addEventListener('contextmenu', e => e.preventDefault()); }
   addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
 }
-function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; if (window.__hold || mode === 'pause' || document.hidden) return; tickFrame(dt); }
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; if (window.__hold || mode === 'pause' || document.hidden) return; tickFrame(dt); pace(dt); }
+// Slow computers get a softer picture, not a slower game
+let paceN = 0, paceT = 0; function pace(dt) { paceT += dt; if (++paceN < 90) return; const slowBy = paceT / paceN; paceN = paceT = 0; if (slowBy > .024 && sharp > .8) { sharp = Math.max(.8, Math.min(sharp, devicePixelRatio) * .8); seenW = 0; } }
 function tickFrame(dt) { resize(); clock += dt; if (mode !== 'brief' && mode !== 'garage') step(dt); draw(dt); if (mode === 'menu' && core.S[2] >= 2) { endT += dt; if (endT > 2) start(picked, 'menu'); } }
 (async () => {
   try { await document.fonts?.load('800 40px "Saira Extra Condensed"'); } catch { }

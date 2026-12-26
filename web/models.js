@@ -39,20 +39,19 @@ const SHAPES = {
   van: { body: [[-2.3, .35], [-2.36, .8], [-2.34, 1.1, -2.2, 1.1], [1.1, 1.1], [2.1, 1.0, 2.3, .8], [2.32, .45], [2.2, .32]], cab: [[-2.25, 1.05], [-2.15, 1.85], [.75, 1.87], [1.5, 1.06]], roof: [[-2.2, 1.8], [-2.1, 1.93], [.7, 1.95], [.86, 1.82]], w: 1.94, at: [1.45, -1.45] },
 };
 const wheelGeo = cyl(.37, .37, .27, 22).clone().rotateZ(Math.PI / 2), rimGeo = cyl(.25, .25, .285, 22).clone().rotateZ(Math.PI / 2);
-const spoke = new T.BoxGeometry(.3, .4, .055);
+const spoke = new T.BoxGeometry(.2, .45, .055), hubGeo = cyl(.055, .055, .23, 12).clone().rotateZ(Math.PI / 2);
 function wheel(parent, x, y, z, r = 1, rim = '#c9ced2', arms = 3) {
   const g = new T.Group(); g.position.set(x, y, z); g.scale.setScalar(r);
   const spin = new T.Group(); g.add(spin); g.spin = spin;
-  mesh(wheelGeo, std('#121314', .9), 0, 0, 0, spin); mesh(rimGeo, std('#2b2d30', .5, .7), 0, 0, 0, spin);
+  mesh(tyreGeo, std('#141516', .92), 0, 0, 0, spin); mesh(dishGeo, std(rim, .22, .95), 0, 0, 0, spin); mesh(rimGeo, std('#1b1d1f', .6, .6), 0, 0, 0, spin).scale.set(.45, .92, .92); mesh(hubGeo, std(rim, .25, .95), 0, 0, 0, spin);
   for (let i = 0; i < arms; i++) mesh(spoke, std(rim, .25, .95), 0, 0, 0, spin).rotation.x = i * Math.PI / arms;
   parent.add(g); return g;
 }
 function car(kind, color, opt = {}) {
-  const S = SHAPES[kind], g = new T.Group(), paint = std(color, .28, .55, { envMapIntensity: 1.25 });
+  const S = SHAPES[kind], g = new T.Group(), paint = carPaint(color);
   const shell = new T.Group(); g.add(shell); g.shell = shell;
-  mesh(profile(kind + 'b', S.body, S.w, .06, [.62, .2], { at: S.at, r: .43, y: .36, low: .26 }), paint, 0, 0, 0, shell);
-  mesh(profile(kind + 'c', S.cab, S.w - .22, .03, [.95, .34]), std('#0b1216', .08, .6, { envMapIntensity: 1.6 }), 0, 0, 0, shell);
-  mesh(profile(kind + 'r', S.roof, S.w - .46, .04, [.95, .25]), paint, 0, 0, 0, shell);
+  coachwork(kind, S, paint, paint, std('#0b1216', .05, .6, { envMapIntensity: 1.8 }), shell); contact(g, S.w, 4.5);
+  for (const x of [-1, 1]) { mesh(box(.2, .12, .11), paint, x * S.w * .53, S.cab[0][1] + .1, -.75, shell); for (const z of [-.72, .62]) mesh(box(.02, .46, .02), std('#0c0d0e', .9), x * S.w / 2 * .995, .64, z, shell); }
   mesh(box(S.w - .1, .12, 4.1), std('#0c0d0e', .9), 0, .3, 0, shell);
   if (opt.stripes) for (const x of [-.2, .2]) mesh(profile(kind + 's', S.body.map(p => p.length === 4 ? [p[0], p[1] + .066, p[2], p[3] + .066] : [p[0] * 1.004, p[1] + .066]), .2, 0), std(opt.stripes, .35, .2), x, 0, 0, shell);
   for (const x of [-.68, .68]) {
