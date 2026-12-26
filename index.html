@@ -617,7 +617,7 @@ const JOBS = [
     steps: ['Hold {gas} during the countdown, and keep holding it.', 'Watch the white bar. When it reaches green, press {act} to change gear. Do this five times.', 'From gear 3, also hold {nitro} for extra speed.'],
     rules: ['Cross the finish line before the yellow car.', 'The yellow car gets there first. Changing gear too early slows you down.', 'A good start and each gear change in the green is a perfect move. 4 perfect moves: 2 stars. 5 or more: 3 stars.'] },
   { name: 'The truck job', task: 'Take 5 crates from the truck', brief: 'Collect 5 crates from the moving truck before time runs out.', memo: 'Contents: toasters. We did not choose the cargo.', cam: [8.6, 3.3, 60],
-    steps: ['Hold {gas} to catch the truck.', 'Stay in the yellow box behind it until you get a crate. Each crate takes 2 seconds.', 'The truck changes lanes. Follow it with {left} {right}. Let go of {gas} if you get too close, and steer around cars and barrels.'],
+    steps: ['Hold {gas} to catch the truck.', 'Stay in the yellow box behind it until you get a crate. Each crate takes 2 seconds.', 'The truck changes lanes. Follow it with short taps of {left} {right}. Let go of {gas} if you get too close, and steer around cars and barrels.'],
     rules: ['Collect 5 crates in 85 seconds.', 'Time runs out, the truck gets 320 m ahead, or crashes wreck your car.', 'Finish with 25 seconds left: 2 stars. With 50 seconds left: 3 stars.'] },
   { name: 'Sideways pass', task: 'Score 6,000 drift points', brief: 'Slide around the bends and score 6,000 points on the way down the hill.', memo: 'Tyres are deducted from your pay.', act: 'Slide', cam: [7.6, 3, 62],
     steps: ['Hold {gas}. Slow down a little before each bend.', 'In a bend, hold {act} and steer the same way as the bend. That is a slide, and it scores points.', 'If you slide too far in, let go of the steering for a moment. Hitting the guard rail loses the points from that slide.'],
@@ -652,26 +652,31 @@ function dodge(S, look, half, lag, wide) {
   if (way && !free(way) && free(-way)) way = -way;
   return { way, what, far: best, stuck: way !== 0 && !free(way) };
 }
+// A tip must make sense on its own, so a slow car is also told to hold the gas
 function coach(S) {
+  const t = tip(S), slow = S[8] < [0, 24, 23, 18, 36, 25, 34][level];
+  return S[2] === 1 && slow && S[27] > .5 && !last_i.gas && !/\{gas\}|\{brake\}/.test(t) ? 'Hold {gas}. ' + t.replace(/^.*(?=Steer)/, '') : t;
+}
+function tip(S) {
   const z = S[7], x = S[5], v = S[8], e = 64;
   if (S[2] === 0 && level) return 'Get ready. Hold {gas}';
   switch (level) {
-    case 0: return S[2] === 0 ? 'Keep holding {gas}' : S[14] >= .8 && S[15] < 6 ? 'Press {act} now' : S[15] >= 3 && S[16] > .03 ? 'Hold {gas} and {nitro}' : S[15] > 5 ? 'Keep holding {gas}' : 'Hold {gas}. Get ready to press {act}';
-    case 1: { const gap = S[e + 3] - z - 2.2, dx = S[e + 1] - x - S[9] * .12, d = dodge(S, 34, 8, .25, (S, o) => S[o] === 4 ? 2.4 : S[o] === 2 ? 3.1 : 0);
-      if (gap < -3) return 'You passed the truck. Press {brake}'; if (d.way) return `${d.what === 4 ? 'Barrel' : 'Car'} ahead. ${d.stuck && d.what === 2 ? 'Press {brake}' : 'Steer ' + turn(d.way)}`; if (Math.abs(x + S[9] * .3) > 6.1) return `Steer ${turn(-x)}, away from the rail`; if (gap < 3 && Math.abs(dx) < 2.6) return 'Too close. Press {brake}'; if (gap > 45) return 'Hold {gas} to catch the truck';
-      if (gap < 20 && v - S[e + 5] > 1.5 + gap * .45) return 'Closing too fast. Press {brake}'; if (Math.abs(dx) > 1.2) return `Get behind the truck. Steer ${turn(dx)}`; return gap > 9 ? 'Closer. Hold {gas}' : v > S[e + 5] + .5 ? 'Good. Let go of {gas} for a moment' : 'Good. Stay in the yellow box'; }
-    case 2: { const k = core.curve(2, z + v * .3), n = core.curve(2, z + 60), side = Math.sign(k), at = (x + S[9] * .25) * side;
+    case 0: return S[2] === 0 ? 'Keep holding {gas}' : S[14] >= .8 - [0, .16, .08, .07, .045, .03, 0][S[15]] && S[15] < 6 ? 'Press {act} now' : S[15] >= 3 && S[16] > .03 ? 'Hold {gas} and {nitro}' : S[15] > 5 ? 'Keep holding {gas}' : 'Hold {gas}. Get ready to press {act}';
+    case 1: { const gap = S[e + 3] - z - 2.2, dx = Math.max(-5, Math.min(5, S[e + 1])) - x - S[9] * .35, d = dodge(S, Math.max(26, (v - 18) * 1.6), 8, .25, (S, o) => S[o] === 4 ? 2.4 : S[o] === 2 ? 3.1 : 0);
+      if (gap < -3) return 'You passed the truck. Press {brake}'; if (d.way) return `${d.what === 4 ? 'Barrel' : 'Car'} ahead. ${d.stuck && d.what === 2 ? 'Press {brake}' : 'Steer ' + turn(d.way)}`; if (Math.abs(x + S[9] * .35) > 6.4) return `Steer ${turn(-x)}, away from the rail`; if (gap < 3 && Math.abs(dx) < 2.6) return 'Too close. Press {brake}'; if (gap > 45) return 'Hold {gas} to catch the truck';
+      if (gap < 20 && v - S[e + 5] > 1.5 + gap * .45) return 'Closing too fast. Press {brake}'; if (Math.abs(dx) > 1.5) return `Get behind the truck. Steer ${turn(dx)}`; return gap > 9 ? 'Closer. Hold {gas}' : v > S[e + 5] + 2 ? 'Good. Let go of {gas} for a moment' : 'Good. Stay in the yellow box'; }
+    case 2: { const k = core.curve(2, z + v * .3), n = core.curve(2, z + 60), side = Math.sign(k), at = (x + S[9] * .35) * side; if (v < 12) return 'Hold {gas}';
       if (Math.abs(k) > .004) { if (at > 1.5) return `Too far in. Let go of ${turn(k)}`; return v > 31 ? `Too fast. Hold {act}, ${turn(k)} and {brake}` : `Slide. Hold {act} and ${turn(k)}`; }
       if (Math.abs(x) > 2) return `Steer ${turn(-x)} to the middle`; return Math.abs(n) > .004 && v > 29 ? `Bend to the ${n > 0 ? 'right' : 'left'} coming. Press {brake}` : 'Hold {gas} until the next bend'; }
     case 3: { const d = dodge(S, 60, 10, .15, (S, o) => S[o] === 5 && S[o + 7] === 2 ? 3.6 : 0); if (d.way) return `Parked police car ahead. Steer ${turn(d.way)}`;
       for (let i = 4; i < 48; i++) { const o = e + i * 12; if (S[o] === 5 && S[o + 7] === 1 && Math.abs(S[o + 3] - S[e + 3]) < 5) return `Police car beside the safe. Hold ${turn(S[o + 1] - S[e + 1])} and press {act}`; } return 'Hold {gas}. Wait for a police car'; }
     case 4: { const tail = S[e + 3], pv = S[e + 5], m = S[21] | 0, beside = z > tail - 5;
-      if (S[39] > 0) return 'You are in'; if (m === 3 && !beside) return Math.abs(x) > 1.6 ? `Steer ${turn(-x)} to line up with the ramp` : 'Hold {gas} and {nitro}. Drive up the ramp';
+      if (S[39] > 0) return 'You are in'; if (m === 3 && !beside) return Math.abs(x + S[9] * .35) > 1.8 ? `Steer ${turn(-x - S[9] * .35)} to line up with the ramp` : 'Hold {gas} and {nitro}. Drive up the ramp';
       const w = m === 1 ? 11 : m === 2 ? -11 : x < 0 ? -11 : 11, d = tail + 17 - z; if (m === 3 || (x * w < 0 && beside)) return Math.abs(x) < 5 ? `Steer ${turn(x)} away from the plane` : m === 3 ? 'Both wings hooked. Press {brake} to drop behind the plane' : 'Press {brake} to drop behind the plane';
-      const c = dodge(S, 24, 24, .15, (S, o) => S[o] === 10 ? 2.8 : 0); if (c.way) return `Cargo ahead. Steer ${turn(c.way)}`;
-      if (Math.abs(x - w) > 2) return `Steer ${turn(w - x)} to the yellow box under the ${w < 0 ? 'left' : 'right'} wing`; if (d > 14) return 'Hold {gas} and {nitro} to catch up'; if (d < -4 || v - pv > 2 + Math.max(0, d) * .7) return 'Too fast. Press {brake}'; return d > 4 ? 'Hold {gas}. The yellow box is just ahead' : 'Good. Stay in the yellow box'; }
+      const px = x + S[9] * .35, dv = v - pv, c = dodge(S, 45, 24, .35, (S, o) => S[o] === 10 ? 2.8 : 0); if (c.way) return `Cargo ahead. Steer ${turn(c.way)}`;
+      if (Math.abs(px - w) > 2.2) return `Steer ${turn(w - px)} to the yellow box under the ${w < 0 ? 'left' : 'right'} wing`; if (d < -4 || dv > 3 + Math.max(0, d) * .45) return 'Too fast. Press {brake}'; if (d > 14) return 'Hold {gas} and {nitro} to catch up'; return d > 4 ? 'Hold {gas}. The yellow box is just ahead' : 'Good. Stay in the yellow box'; }
     case 5: { if (S[27] < .5) return S[12] > .08 ? 'Front too high. Let go of {gas}' : S[12] < -.08 ? 'Front too low. Hold {gas}' : 'The car is flat. Good';
-      const d = dodge(S, 46, 9, .12, (S, o) => S[o] === 11 && !S[o + 7] ? 2.9 : 0), left = 630 - z; if (d.way) return `Display ahead. Steer ${turn(d.way)}`; if (z < 447) return Math.abs(x) > 6 ? `Steer ${turn(-x)}, away from the wall` : 'Hold {gas} and {nitro}. Go straight out of the window';
+      const d = dodge(S, Math.max(34, v * 1.6), 9, .3, (S, o) => S[o] === 11 && !S[o + 7] ? 2.9 : 0), left = 630 - z; if (d.way) return `Display ahead. Steer ${turn(d.way)}`; if (z < 447) return Math.abs(x) > 6 ? `Steer ${turn(-x)}, away from the wall` : 'Hold {gas} and {nitro}. Go straight out of the window';
       if (left < 4) return 'Press {brake} and stop here'; if (v * v / 24 + 5 > left) return 'Press {brake} now'; return v < 9 ? 'Roll closer to the edge. Hold {gas}' : 'Let go of {gas}'; }
     default: { const wide = (S, o) => S[o] === 14 ? S[o + 9] + 1.7 : S[o] === 16 ? 8.2 : 0, d = dodge(S, 105, 17, .42, wide);
       if (z > 2300) return Math.abs(x + S[9] * .4) > 2.5 ? `Steer ${turn(-x)} to the ramp` : 'Hold {gas} and {nitro}. Jump';
@@ -844,7 +849,7 @@ function hud(S, dt) {
 }
 function finish(S) {
   const won = S[2] === 2, t = S[1], k = level, old = best[k] || {}, rec = won && (!old.t || t < old.t); if (won) { best[k] = { s: Math.max(old.s || 0, S[28]), t: Math.min(old.t || 1e9, t) }; try { localStorage.setItem('fast-serious', JSON.stringify(best)) } catch { } }
-  const detail = [() => `${Math.abs(S[21]).toFixed(1)} m ${S[21] > 0 ? 'ahead' : 'behind'}, ${S[20]} perfect moves`, () => `${S[20]} crates of toasters`, () => `${fmt(S[20])} drift points`, () => `${S[20]} police cars wrecked` + (won ? `, ${fmt(S[21])} m before the bridge` : ''), () => `${S[20]} of 2 wings hooked`, () => won ? `Stopped ${S[21].toFixed(1)} m from the edge` : `Reached tower ${S[7] < 215 ? 1 : S[7] < 447 ? 2 : 3}`, () => `${Math.max(0, S[7]) | 0} m of ice crossed`][k]();
+  const detail = [() => `${Math.abs(S[21]).toFixed(1)} m ${S[21] > 0 ? 'ahead' : 'behind'}, ${S[20]} perfect moves`, () => `${S[20]} crates of toasters`, () => `${fmt(S[20])} drift points`, () => `${S[20]} police cars wrecked` + (won ? `, ${fmt(S[21])} m before the bridge` : ''), () => `${S[20]} of 2 wings hooked`, () => won ? `Stopped ${S[21].toFixed(1)} m from the edge` : `Reached tower ${S[7] < 215 ? 1 : S[7] < 447 ? 2 : 3}`, () => `${fmt(Math.max(0, Math.min(2500, S[7])))} m of ice crossed`][k]();
   $('eh').textContent = won ? 'Job done' : 'Job not done'; $('ew').textContent = won ? ['Acceptable.', 'Good. Nobody smiled.', 'Flawless. Extremely serious.'][S[28] - 1] : WHY[S[3]]; $('es').innerHTML = stars(S[28]); $('ed').textContent = `${detail}. Time ${t.toFixed(2)} s${rec ? ', a new best' : old.t ? `, best ${old.t.toFixed(2)} s` : ''}.`;
   $('next').hidden = !won || k > 5; $('end').hidden = false; (won && k < 6 ? $('next') : $('again')).focus({ preventScroll: true }); cards();
 }
