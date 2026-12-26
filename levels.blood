@@ -532,10 +532,12 @@ pub fn step_plane(mut s: [f64], c: Input, dt: f64) {
     }
     if s[PHASE] > 0.0 {
         s[PHASE] += dt
-        s[PX] = toward(s[PX], 0.0, 3.0 * dt)
+        // The ramp rails take over: steering no longer moves the car sideways
+        s[VX] = 0.0
+        s[PX] = toward(s[PX], 0.0, 5.0 * dt)
         s[SPEED] = s[ei(0, EVZF)] + 7.0
         s[PY] = clampf((s[PZ] - tail + 2.0) * 0.32, 0.0, 2.2)
-        if s[PHASE] > 2.0 {
+        if s[PHASE] > 2.6 {
             let left = s[TIME_LEFT]
             finish(mut s, true, 0.0, stars3(left, 14.0, 28.0))
         }

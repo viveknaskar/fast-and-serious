@@ -168,3 +168,21 @@ test "a robot can win the ice" { assert wins(6) >= 12 }
 test "every car can win every job" {
     for c in 0..CARS { for l in 0..7u64 { assert wins_with(l, c) >= 4 } }
 }
+
+/// Steering hard on the ramp used to push the car out through the side of the plane.
+test "the car stays inside the plane while boarding" {
+    let s: [f64; 640] = [0.0; 640]
+    setup(mut s, 4, 11)
+    let n: u64 = 0
+    while n < 15000 && s[PHASE] == 0.0 && s[STATUS] < 2.0 {
+        let c = bot(s)
+        step(mut s, c, 1.0 / 120.0)
+        n += 1
+    }
+    assert s[PHASE] > 0.0
+    while s[STATUS] == 1.0 {
+        step(mut s, Input { steer: 1.0, gas: 1.0, brake: 0.0, act: false, nitro: false }, 1.0 / 120.0)
+        assert absf(s[PX]) < 2.8
+    }
+    assert s[STATUS] == 2.0 && absf(s[PX]) < 0.3
+}

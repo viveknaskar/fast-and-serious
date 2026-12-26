@@ -1,5 +1,7 @@
 # Fast & Serious
 
+**Play it: https://fast-and-serious.vercel.app**
+
 Seven stunt jobs in the browser. The game rules, physics, rivals and scoring are written in
 [Blood](https://github.com/anomalyco/blood) 0.0.23 and compiled to WebAssembly. The page only sends
 inputs and draws what it reads back, using three.js.
@@ -13,6 +15,7 @@ inputs and draws what it reads back, using three.js.
 | `game.blood` | Functions the page calls |
 | `web/` | Models, worlds, sound, HUD and menu |
 | `index.html` | The built game, ready to host |
+| `og.jpg` | Preview picture for shared links |
 
 ## Build
 
@@ -21,5 +24,11 @@ inputs and draws what it reads back, using three.js.
     python3 build.py
 
 Building needs Clang 16+ and `wasm-ld`. Then host `index.html` anywhere.
+
+## Deploy
+
+Pushing to `main` updates the live site on Vercel. Vercel does not compile the game, so rebuild
+`index.html` and commit it first. `.vercelignore` controls which files are published: only
+`index.html` and `og.jpg`.
 
 Fonts in `web/fonts.css`: Saira, Saira Extra Condensed and Libre Caslon Text (SIL Open Font License).

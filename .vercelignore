@@ -1,3 +1,4 @@
-# Deploy only the built game
+# Deploy only the built game and its share image
 /*
 !/index.html
+!/og.jpg
