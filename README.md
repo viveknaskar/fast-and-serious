@@ -1,34 +1,107 @@
+<div align="center">
+
+<a href="https://fast-and-serious.vercel.app"><img src="og.jpg" alt="Fast &amp; Serious: a red muscle car chasing a truck down a desert highway" width="100%"></a>
+
 # Fast & Serious
 
-**Play it: https://fast-and-serious.vercel.app**
+**Seven very serious stunt jobs. Free, in your browser.**
 
-Seven stunt jobs in the browser. The game rules, physics, rivals and scoring are written in
-[Blood](https://github.com/anomalyco/blood) 0.0.23 and compiled to WebAssembly. The page only sends
-inputs and draws what it reads back, using three.js.
+Race, drift, tow a safe, jump between towers and outrun a submarine.<br>
+Nothing to install. Works with a keyboard or a touch screen.
+
+### [▶ Play now](https://fast-and-serious.vercel.app)
+
+</div>
+
+## The jobs
+
+| | Job | What you have to do | Note from management |
+|:-:|---|---|---|
+| 1 | **Quarter mile** | Beat the yellow car to the finish line | *Risk level: moderate. Please sign for the nitro.* |
+| 2 | **The truck job** | Collect 5 crates from a moving truck before time runs out | *Contents: toasters. We did not choose the cargo.* |
+| 3 | **Sideways pass** | Slide around the bends to score 6,000 points | *Tyres are deducted from your pay.* |
+| 4 | **Safe driving** | Tow a heavy safe and swing it into 12 police cars | *Yes, that is why it is called safe driving.* |
+| 5 | **Endless runway** | Drive into a moving plane before it takes off | *Nobody has ever measured this runway.* |
+| 6 | **Window shopping** | Jump from tower to tower, then stop before the last edge | *Parking validation is not available.* |
+| 7 | **Ice breaker** | Outrun a submarine, reach the ramp and jump the gap | *The submarine is also very serious.* |
+
+Each job is worth up to three stars. Your best results are saved in your browser.
+
+## The garage
+
+| Car | Type | Why you would pick it |
+|---|---|---|
+| **The Magistrate** | Muscle car | Fastest off the line, but slides wide in bends |
+| **The Auditor** | Sports coupe | Highest top speed, but dents easily |
+| **The Intern** | Hatchback | Best grip, but the lowest top speed |
+| **The Notary** | Sport sedan | Good at everything, best at nothing |
+| **The Foreman** | Pickup truck | Takes a third less damage |
+
+## Controls
+
+| Key | Action |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Drive |
+| <kbd>Space</kbd> | The job's special move: shift up, slide or whip |
+| <kbd>Shift</kbd> or <kbd>N</kbd> | Nitro |
+| <kbd>R</kbd> | Restart |
+| <kbd>P</kbd> or <kbd>Esc</kbd> | Pause |
+| <kbd>B</kbd> / <kbd>M</kbd> | Music / all sound |
+
+On a touch screen, the buttons appear by themselves.
+
+## How it works
+
+The rules, physics, rivals and scoring are written in
+[Blood](https://github.com/anomalyco/blood) and compiled to WebAssembly. The page only sends inputs
+and draws what it reads back, using [three.js](https://threejs.org).
+
+```mermaid
+flowchart LR
+    P[Keyboard or touch] -->|steer, gas, brake, nitro| W[Blood game logic<br>WebAssembly]
+    W -->|positions, speed, score| D[three.js scene,<br>sound and HUD]
+```
+
+**Robots test the game.** `bots.blood` has robot drivers that play every job, and the tests check that
+each job can be won with every car. They also check that holding the gas and hoping never works.
 
 | File | What it holds |
 |---|---|
 | `core.blood` | Shared state, car physics, damage, helpers |
 | `cars.blood` | The five cars and how each one drives |
 | `levels.blood` | The seven jobs |
-| `bots.blood` | Robot drivers and the tests that prove each job can be won |
+| `bots.blood` | Robot drivers and tests |
 | `game.blood` | Functions the page calls |
 | `web/` | Models, worlds, sound, HUD and menu |
+| `build.py` | Packs everything into one page |
 | `index.html` | The built game, ready to host |
 | `og.jpg` | Preview picture for shared links |
 
-## Build
+## Build it yourself
 
-    blood test
-    blood build --target wasm32-unknown-unknown --emit cdylib -o fast.wasm
-    python3 build.py
+You need [Blood](https://github.com/anomalyco/blood#get-started) 0.0.23, Clang 16+, `wasm-ld` and
+Python 3.
 
-Building needs Clang 16+ and `wasm-ld`. Then host `index.html` anywhere.
+```sh
+blood test
+blood build --target wasm32-unknown-unknown --emit cdylib -o fast.wasm
+python3 build.py
+```
 
-## Deploy
+Then open `index.html`, or host it anywhere.
+
+<details>
+<summary><b>Deploying to the live site</b></summary>
+
+<br>
 
 Pushing to `main` updates the live site on Vercel. Vercel does not compile the game, so rebuild
 `index.html` and commit it first. `.vercelignore` controls which files are published: only
 `index.html` and `og.jpg`.
 
-Fonts in `web/fonts.css`: Saira, Saira Extra Condensed and Libre Caslon Text (SIL Open Font License).
+</details>
+
+## Credits
+
+Fonts: Saira, Saira Extra Condensed and Libre Caslon Text (SIL Open Font License).
+3D rendering: three.js (MIT).
