@@ -156,11 +156,14 @@ pub fn finish(mut s: [f64], won: bool, reason: f64, stars: f64) {
     emit(mut s, if won { EV_WIN } else { EV_LOSE }, x, z)
 }
 
+/// How hard a hit is on each job. The two busiest jobs are kinder.
+pub const MERCY: [f64; 7] = [1.0, 0.5, 1.0, 1.0, 1.0, 1.0, 0.7]
+
 /// Damage with a short grace period, so one crash is one hit.
 pub fn hurt(mut s: [f64], dmg: f64, keep: f64) {
     if s[SAFE_T] > 0.0 { return }
     s[SAFE_T] = 0.8
-    s[HEALTH] -= dmg * CAR_HARM[car_of(s)]
+    s[HEALTH] -= dmg * CAR_HARM[car_of(s)] * MERCY[s[LEVEL].to_u64()]
     s[SPEED] *= keep
     let x = s[PX]
     let z = s[PZ]

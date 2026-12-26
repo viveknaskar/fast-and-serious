@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://fast-and-serious.vercel.app"><img src="og.jpg" alt="Fast &amp; Serious: a red muscle car chasing a truck down a desert highway" width="100%"></a>
+<a href="https://fast-and-serious.vercel.app"><img src="og.jpg" alt="Fast &amp; Serious: a red muscle car racing a yellow car at night in front of a cheering crowd" width="100%"></a>
 
 # Fast & Serious
 

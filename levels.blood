@@ -124,7 +124,7 @@ pub fn step_drag(mut s: [f64], c: Input, dt: f64) {
     s[PX] = clampf(s[PX] + c.steer * 2.0 * dt * clampf(v / 20.0, 0.0, 1.0), -5.6, -1.4)
     // The rival never misses a shift, but has no nitro.
     let rv = s[ei(0, EVZF)]
-    rv += (if s[TIME] < 0.22 { 0.0 } else { 17.6 * (1.0 - rv / 88.0) }) * dt
+    rv += (if s[TIME] < 0.22 { 0.0 } else { 16.8 * (1.0 - rv / 88.0) }) * dt
     s[ei(0, EVZF)] = rv
     s[ei(0, EZ)] += rv * dt
     s[GOAL_B] = s[PZ] - s[ei(0, EZ)]
@@ -142,7 +142,7 @@ pub const CRATES: f64 = 5.0
 pub fn setup_truck(mut s: [f64]) {
     s[SPEED] = 28.0
     s[PX] = 2.0
-    s[TIME_LEFT] = 85.0
+    s[TIME_LEFT] = 100.0
     put(mut s, 0, TRUCK, -2.0, 70.0, 30.0)
     s[ei(0, A)] = -2.0
     s[ei(0, TIMER)] = 6.0
@@ -159,7 +159,7 @@ pub fn step_truck(mut s: [f64], c: Input, dt: f64) {
     if s[ei(0, TIMER)] <= 0.0 {
         let lane = (rnd(mut s) * 4.0).to_u64()
         s[ei(0, A)] = -6.0 + lane.to_f64() * 4.0
-        s[ei(0, TIMER)] = 6.0 - done * 0.45 + rnd(mut s) * 2.0
+        s[ei(0, TIMER)] = 7.0 - done * 0.45 + rnd(mut s) * 2.0
     }
     let tx = toward(s[ei(0, EX)], s[ei(0, A)], 2.6 * dt)
     s[ei(0, EYAW)] = (tx - s[ei(0, EX)]) / dt * 0.03
@@ -184,7 +184,7 @@ pub fn step_truck(mut s: [f64], c: Input, dt: f64) {
     }
     // Hold station behind the doors and the crew passes a crate across.
     if dx < 1.7 && gap > 0.3 && gap < 11.0 {
-        s[HOLD] += dt / 2.0
+        s[HOLD] += dt / 1.5
         if s[HOLD] >= 1.0 {
             s[HOLD] = 0.0
             s[GOAL_A] += 1.0
@@ -193,7 +193,7 @@ pub fn step_truck(mut s: [f64], c: Input, dt: f64) {
             emit(mut s, EV_GRAB, tx, rear)
             if s[GOAL_A] >= CRATES {
                 let t = s[TIME_LEFT]
-                finish(mut s, true, 0.0, stars3(t, 25.0, 50.0))
+                finish(mut s, true, 0.0, stars3(t, 40.0, 65.0))
             }
         }
     } else { s[HOLD] = clampf(s[HOLD] - dt * 0.35, 0.0, 1.0) }
