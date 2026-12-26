@@ -207,7 +207,9 @@ function showCar(i) {
 }
 function useCar() { picky = true; try { localStorage.setItem('fast-serious-car', chosen); } catch { } $('mc').textContent = 'Car: ' + GARAGE[chosen].name; back === 'job' ? howto(picked) : menu(); }
 const take_ = i => seen[i] ? play(i) : howto(i);
-function play(i) { seen[i] = 1; $('how').hidden = true; clearTimeout(pick.t); $('fade').style.opacity = 0; snd.start(); picked = i; robot = false; start(i, 'play'); document.activeElement?.blur(); }
+// Analytics: the first start of each job per visit counts as a page view, such as /play/the-truck-job
+const count = i => window.va?.('pageview', { path: '/play/' + JOBS[i].name.toLowerCase().replaceAll(' ', '-') });
+function play(i) { if (!seen[i]) count(i); seen[i] = 1; $('how').hidden = true; clearTimeout(pick.t); $('fade').style.opacity = 0; snd.start(); picked = i; robot = false; start(i, 'play'); document.activeElement?.blur(); }
 function menu() { snd.quiet(); start(picked, 'menu'); pick(picked, false); $('go').focus({ preventScroll: true }); }
 function pause(on) { if (mode === 'play' && on && $('end').hidden) { mode = 'pause'; $('pause').hidden = false; snd.quiet(); for (const k in keys) keys[k] = false; $('resume').focus(); } else if (mode === 'pause' && !on) { mode = 'play'; $('pause').hidden = true; } }
 const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'act', ShiftLeft: 'nitro', ShiftRight: 'nitro', KeyN: 'nitro' };
