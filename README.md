@@ -4,6 +4,8 @@
 
 # Fast & Serious
 
+[![BloodPkg](https://bloodpkg.org/badge/viveknaskar/fast-and-serious.svg)](https://bloodpkg.org/pkg/viveknaskar/fast-and-serious/)
+
 **Seven very serious stunt jobs. Free, in your browser.**
 
 Race, drift, tow a safe, jump between towers and outrun a submarine.<br>
