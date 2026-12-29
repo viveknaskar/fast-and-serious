@@ -431,3 +431,38 @@ test "a late start or slow hands can still win the quarter mile" {
         assert person(c, 1.4, true, false).0
     }
 }
+
+/// Drives into the back of a car in the truck job, `off` metres to the side of its centre.
+pub fn ram(off: f64) -> [f64; 640] {
+    let s: [f64; 640] = [0.0; 640]
+    setup(mut s, 1, 5)
+    s[STATUS] = 1.0
+    s[SPEED] = 44.0
+    s[NEXT_Z] = 100000.0
+    s[T1] = 1000.0
+    let z = s[PZ] + 9.0
+    let x = s[PX] + off
+    put(mut s, 4, TRAFFIC, x, z, 19.0)
+    s[ei(4, A)] = x
+    s
+}
+
+test "a car hit in the truck job spins, stops and only hurts once" {
+    let offs: [f64; 3] = [-1.2, 0.1, 1.2]
+    for k in 0..3 {
+        let s = ram(offs[k])
+        let c = Input { steer: 0.0, gas: 1.0, brake: 0.0, act: false, nitro: false, gear: false }
+        let turned: f64 = 0.0
+        let n: u64 = 0
+        while n < 360 && s[ei(4, TYPE)] == TRAFFIC {
+            step(mut s, c, 1.0 / 120.0)
+            turned = absf(s[ei(4, EYAW)])
+            n += 1
+        }
+        assert s[HEALTH] < 100.0
+        assert s[HEALTH] > 90.0
+        assert turned > 0.8
+        assert absf(s[ei(4, EX)]) <= 7.6
+        assert s[PZ] > s[ei(4, EZ)]
+    }
+}

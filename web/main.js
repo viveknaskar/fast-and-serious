@@ -134,7 +134,7 @@ let mode = 'menu', picked = 0, acc = 0, last = 0, shake = 0, endT = 0, clock = 0
 const keys = {}, touch = {}; let tapped = false, tappedUp = false; // a tap shorter than one frame still counts
 const input = () => ({ steer: ((keys.right || touch.right) ? 1 : 0) - ((keys.left || touch.left) ? 1 : 0), gas: (keys.gas || touch.gas) ? 1 : 0, brake: (keys.brake || touch.brake) ? 1 : 0, act: keys.act || touch.act || tapped, nitro: keys.nitro || touch.nitro, gear: keys.gear || touch.gear || tappedUp });
 let steer = 0;
-function start(l, m) { enter(l); core.init(l, 1 + (Math.random() * 1e9 | 0)); mode = m; acc = 0; endT = 0; shake = 0; steer = 0; prev = {}; slow = 0; tapped = tappedUp = false; camS.k = 0; if (m === 'menu') for (let i = 0; i < 340; i++) core.tick(core.bot(), 1 / 120); core.S[22] = 0; document.body.dataset.mode = m; hudReset(); coachT = 0; $('coach').innerHTML = ''; if (m === 'play') runs++; }
+function start(l, m) { enter(l); core.init(l, 1 + (Math.random() * 1e9 | 0)); mode = m; acc = 0; endT = 0; shake = 0; steer = 0; prev = {}; slow = 0; tapped = tappedUp = false; camS.k = 0; wreckage.reset(); if (m === 'menu') for (let i = 0; i < 340; i++) core.tick(core.bot(), 1 / 120); core.S[22] = 0; document.body.dataset.mode = m; hudReset(); coachT = 0; $('coach').innerHTML = ''; if (m === 'play') runs++; }
 function step(dt) {
   acc = Math.min(acc + dt * (slow > 0 ? .35 : 1), .1); slow -= dt;
   while (acc >= 1 / 120) { acc -= 1 / 120; let i; if (mode === 'menu' || robot) i = core.bot(); else { i = input(); steer += Math.max(-1 / 120 * 7, Math.min(1 / 120 * 7, i.steer - steer)); i.steer = steer; tapped = tappedUp = false; } last_i = i; core.tick(i, 1 / 120); }
@@ -157,20 +157,21 @@ function draw(dt) {
   now.value = t; hero.blob.visible = S[27] > .5;
   // Player
   at(S[7], S[5], S[6], q1); hero.position.set(q1.x, q1.y, q1.z); const acc_ = (v - (prev.v ?? v)) / Math.max(dt, .001); prev.v = v; prev.ap = (prev.ap || 0) + (Math.max(-20, Math.min(20, acc_)) * .0032 - (prev.ap || 0)) * Math.min(1, 8 * dt);
-  hero.rotation.set(S[12] - (S[7] > 0 ? Math.atan(W.slope || 0) : 0), -(q1.h + S[11]), 0, 'YXZ'); hero.shell.rotation.set(prev.ap, 0, Math.max(-.09, Math.min(.09, S[9] * .008 + S[30] * .05))); hero.shell.position.y = Math.sin(t * 31) * .004 * Math.min(1, v / 20);
+  hero.rotation.set(S[12] - (S[7] > 0 ? Math.atan(W.slope || 0) : 0), -(q1.h + S[11]), 0, 'YXZ'); hero.shell.rotation.set(prev.ap, 0, Math.max(-.09, Math.min(.09, S[9] * .008 + S[30] * .05))); hero.shell.position.y = Math.sin(t * 31) * .004 * Math.min(1, v / 20); wreckage.rock(hero, dt);
   hero.wheels.forEach((w, i) => { w.spin.rotation.x -= v * dt / .37 * (S[17] ? 1.3 : 1); if (i < 2) w.rotation.y = -(last_i.steer || 0) * .32 + S[30] * .7; }); hero.fire.forEach(f => { f.visible = S[17] > 0; f.scale.set(1, 1, .7 + Math.random() * .7); });
   const wx = -Math.sin(q1.h + S[11]), wz = Math.cos(q1.h + S[11]); // backwards
   if (W.night) { head.position.set(q1.x, q1.y + 1.3, q1.z); head.target.position.set(q1.x - wx * 24, q1.y - .4, q1.z - wz * 24); }
   const slide = S[27] > .5 ? Math.min(1, Math.abs(S[30]) * 1.8 + (l === 6 ? Math.abs(S[9]) * .03 : Math.max(0, Math.abs(S[9]) - 7) * .1) + (last_i.brake && v > 8 ? .7 : 0) + (l === 0 && S[35] > 0 && v > 1 ? .5 : 0) + (l === 0 && S[34] > 0 ? 1 : 0)) : 0;
   if (slide > .25 || l === 6) for (const d of [-.8, .8]) if (Math.random() < .55 && v > 3) fx.add(q1.x + wx * 1.5 + Math.cos(q1.h) * d, q1.y + .45, q1.z + wz * 1.5 + Math.sin(q1.h) * d, wx * v * -.35 + (Math.random() - .5) * 2, .8 + Math.random(), wz * v * -.35 + (Math.random() - .5) * 2, l === 6 ? { c: '#f4fdff', s: .5, grow: 2, life: .7, a: .5, g: 3 } : { c: l === 1 ? '#d8a884' : '#d9dcdd', s: .8, grow: 3.4, life: 1, a: .34, g: -.4 });
   if (l === 1 && v > 20 && Math.random() < .3 && Math.abs(S[5]) > 6) fx.add(q1.x, q1.y + .2, q1.z, 0, 1, 0, { c: '#d8a27c', s: 1, grow: 5, life: 1.2, a: .3 });
-  if (S[18] < 40 && S[18] > 0 && Math.random() < .3 && mode !== 'menu') fx.add(q1.x - wx * 1.6, q1.y + 1, q1.z - wz * 1.6, wx * -v * .5, 2, wz * -v * .5, { c: '#3a3d3f', s: .5, grow: 2.4, life: .9, a: .4 });
+  if (l !== 1 && S[18] < 40 && S[18] > 0 && Math.random() < .3 && mode !== 'menu') fx.add(q1.x - wx * 1.6, q1.y + 1, q1.z - wz * 1.6, wx * -v * .5, 2, wz * -v * .5, { c: '#3a3d3f', s: .5, grow: 2.4, life: .9, a: .4 });
   // Everyone else
   for (let i = 0; i < 48; i++) {
     const o = 64 + i * 12, type = S[o], sl = slots[i], key = type ? (type === 2 || type === 11 ? type + ':' + (S[o + 10] | 0) : '' + type) : '';
     if (key !== sl.key) { if (sl.obj) { sl.obj.visible = false; sl.obj.busy = false; } sl.key = key; sl.obj = key ? take(key, () => MAKE[type](S[o + 10] | 0)) : null; if (sl.obj?.roll) sl.obj.roll.rotation.set(0, 0, 0); }
     if (!type) continue; const m = sl.obj, z = S[o + 3], rel = S[o + 5]; at(z, S[o + 1], S[o + 2], q2); m.position.set(q2.x, q2.y, q2.z); m.rotation.set(W.slope && z > 0 ? -Math.atan(W.slope) : 0, -(q2.h + S[o + 6]), 0, 'YXZ');
     if (m.wheels) for (const w of m.wheels) w.spin.rotation.x -= rel * dt / .4;
+    if (l === 1 && m.jolt) { m.shell.rotation.set(0, 0, 0); wreckage.rock(m, dt); }
     if (type === 4 || type === 10) { m.roll.rotation.x -= rel * dt / (type === 4 ? .5 : 1.6); }
     else if (type === 5) { const st = S[o + 7], on = Math.sin(t * 16 + i) > 0; if (st !== 9) { m.lampL.material.emissiveIntensity = on ? 7 : .2; m.lampR.material.emissiveIntensity = on ? .2 : 7; if (z > S[7] - 60) cops = true; } else { const k = (2.6 - S[o + 8]); m.rotation.set(k * 2.2 * (i % 2 ? 1 : -1) * Math.min(1, S[o + 2] + .3), -(q2.h + k * 3), Math.min(Math.PI, k * 4) * Math.sign(S[o + 4])); m.position.y += 1; if (Math.random() < .5) fx.add(q2.x, q2.y + 1, q2.z, 0, 2, 0, { c: '#4a4d4f', s: 1, grow: 4, life: 1, a: .4 }); } }
     else if (type === 6) { const a = tmp.set(q1.x + wx * 2.2, q1.y + .5, q1.z + wz * 2.2), dx = q2.x - a.x, dz = q2.z - a.z, L = Math.hypot(dx, dz) - 1.2; m.rotation.y = Math.atan2(dx, dz); cable.visible = true; cable.scale.z = L; cable.position.set(a.x + dx / 2 * .86, a.y + .25, a.z + dz / 2 * .86); cable.rotation.y = Math.atan2(dx, dz); if (v > 6 && Math.random() < .8) { const e = Math.random() < .5 ? -1 : 1; fx.add(q2.x + e * 1.1, q2.y + .12, q2.z + 1, (Math.random() - .5) * 5, 1 + Math.random() * 3, (Math.random() - .5) * 5, { c: ['#ffd27a', '#ff9a3c'][Math.random() * 2 | 0], s: .22, life: .45, a: 1, g: 9 }); } }
@@ -185,13 +186,13 @@ function draw(dt) {
   }
   if (l !== 3) cable.visible = false;
   if (l === 0) W.bulbs.forEach((b, i) => { const c = S[4], on = S[2] === 0 ? (i < 3 && c < 3 - i * .9) : i === 3; b.material.emissiveIntensity = on ? 5 : .05; });
-  events(S);
+  events(S); if (l === 1) { hero.updateMatrixWorld(); wreckage.step(S, dt); }
   // Camera rides the road a fixed distance back
   const [cd, ch, fov] = JOBS[l].cam, boost = S[17] > 0 ? 1 : 0, k = Math.min(1, 7 * dt); if (!camS.k) { camS.x = S[5]; camS.y = q1.y; camS.k = 1; camS.f = fov; camS.d = cd; } camS.x += (S[5] - camS.x) * k; camS.y += (q1.y - camS.y) * Math.min(1, (S[27] > .5 ? 14 : 7) * dt); const rush = l === 0 && mode === 'play' && live ? Math.max(0, Math.min(1, (v - 10) / 50)) : 0; streaks(S[7], v, calm ? 0 : rush); camS.f += (fov + v * .24 + boost * 9 + (calm ? 0 : rush * 14) - camS.f) * Math.min(1, 3 * dt); camS.d += (cd + v * .012 + boost - rush * 1.6 - camS.d) * Math.min(1, 3 * dt);
   const lim = W.half - .8, narrow = Math.max(1, Math.min(1.45, 1.15 / cam.aspect)), cx = l === 5 ? Math.max(-lim, Math.min(lim, camS.x * .9)) : camS.x * .88;
   if (mode === 'garage') { // showroom: the car turns, the camera stays
     hero.rotation.set(0, calm ? 2.5 : clock * .45 + 2.4, 0); const wide = Math.max(1, 1.25 / cam.aspect), r = 7.2 * wide; at(S[7] - r, 0, 0, q2); cam.position.set(q2.x, 2.5, q2.z); cam.lookAt(q1.x, seenH < 520 ? .5 : -.55 * wide, q1.z); if (cam.fov !== 46) { cam.fov = 46; cam.updateProjectionMatrix(); } camS.k = 0;
-  } else if (S[2] >= 2 || mode === 'menu') { orbit += dt * (mode === 'menu' ? .1 : .3); const w = mode === 'menu' ? .75 * Math.sin(orbit) : Math.min(1.1, endT * .3), r = camS.d * (l === 5 ? 1 : 1.05) * narrow; const a = q1.h + w; cam.position.set(q1.x - Math.sin(a) * r, camS.y + ch * (l === 5 ? .9 : .82), q1.z + Math.cos(a) * r); if (l === 5) { at(S[7] - camS.d, cx, 0, q2); cam.position.set(q2.x, camS.y + ch, q2.z); } if (l === 2 && mode === 'menu') { at(S[7] - camS.d, camS.x * .8, 0, q2); cam.position.set(q2.x, q1.y + ch, q2.z); } if (l === 4 && S[2] === 2) hero.visible = true; cam.lookAt(q1.x, camS.y + (mode === 'menu' ? .2 : .9), q1.z); }
+  } else if (S[2] >= 2 || mode === 'menu') { orbit += dt * (mode === 'menu' ? .1 : .3); const w = mode === 'menu' ? .75 * Math.sin(orbit) : l === 1 && S[3] === 1 ? 2.5 * ease(0, 3.2, endT) : Math.min(1.1, endT * .3), r = camS.d * (l === 5 ? 1 : 1.05) * narrow; const a = q1.h + w; cam.position.set(q1.x - Math.sin(a) * r, camS.y + ch * (l === 5 ? .9 : .82), q1.z + Math.cos(a) * r); if (l === 5) { at(S[7] - camS.d, cx, 0, q2); cam.position.set(q2.x, camS.y + ch, q2.z); } if (l === 2 && mode === 'menu') { at(S[7] - camS.d, camS.x * .8, 0, q2); cam.position.set(q2.x, q1.y + ch, q2.z); } if (l === 4 && S[2] === 2) hero.visible = true; cam.lookAt(q1.x, camS.y + (mode === 'menu' ? .2 : .9), q1.z); }
   else { at(S[7] - camS.d * narrow, cx, 0, q2); cam.position.set(q2.x, camS.y + (ch - rush * .85) * (narrow > 1.2 ? 1.2 : 1) + (W.slope ? W.slope * camS.d * .6 : 0), q2.z); at(S[7] + 9, camS.x * .94, 0, q2); cam.lookAt(q2.x, camS.y + (S[27] > .5 ? 1.0 : -.8) - (W.slope || 0) * 9, q2.z); }
   if (rush > .4 && !calm) { const r = (rush - .4) * (boost ? .07 : .035); cam.position.x += (Math.random() - .5) * r; cam.position.y += (Math.random() - .5) * r; }
   if (shake > 0 && !calm) { cam.position.x += (Math.random() - .5) * shake; cam.position.y += (Math.random() - .5) * shake; shake = Math.max(0, shake - dt * 1.6); } if (Math.abs(cam.fov - camS.f) > .02) { cam.fov = Math.min(100, camS.f); cam.updateProjectionMatrix(); }
@@ -203,7 +204,8 @@ function draw(dt) {
 }
 function events(S) {
   const e = S[22] | 0; if (!e) return; S[22] = 0; const p = at(S[24], S[23], 0, q2), play = mode === 'play', y = level === 5 ? hero.position.y : p.y; note = S[37];
-  if (e & 4) { shake = .55; if (play) snd.crash(); fx.burst(hero.position.x, hero.position.y + .7, hero.position.z, 26, 8, FIRE); fx.burst(hero.position.x, hero.position.y + .7, hero.position.z, 5, 2, SMOKE); $('hurt').animate?.([{ opacity: .55 }, { opacity: 0 }], 420); }
+  if (e & 4 && level === 1) { hero.updateMatrixWorld(); const k = wreckage.hit(S, slots); shake = .3 + k * .45; if (play) snd.crunch(k); if (play && !calm && k > .55) slow = .32; $('hurt').animate?.([{ opacity: .22 }, { opacity: 0 }], 420); }
+  else if (e & 4) { shake = .55; if (play) snd.crash(); fx.burst(hero.position.x, hero.position.y + .7, hero.position.z, 26, 8, FIRE); fx.burst(hero.position.x, hero.position.y + .7, hero.position.z, 5, 2, SMOKE); $('hurt').animate?.([{ opacity: .55 }, { opacity: 0 }], 420); }
   if (e & 16) { shake = .4; slow = play && !calm ? .28 : 0; if (play) { snd.crash(); snd.good(); flash('Smash', .7); } fx.burst(p.x, p.y + 1, p.z, 36, 11, FIRE); fx.burst(p.x, p.y + 1, p.z, 8, 3, SMOKE); }
   if (e & 128) { shake = .6; if (play) snd.boom(); fx.burst(p.x, y + .5, p.z, 60, 15, level === 6 ? { ...ICE, s: .9 } : { ...FIRE, s: 1 }); }
   if (e & 32) { shake = .45; if (play) snd.crash(); fx.burst(hero.position.x, hero.position.y + .2, hero.position.z, 22, 7, level === 6 ? ICE : { ...SMOKE, c: '#e9e0d0' }); if (S[37] === 7 && play) flash(NOTES[7], 1); }

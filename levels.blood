@@ -169,6 +169,45 @@ pub fn setup_truck(mut s: [f64]) {
     s[T1] = 3.0
 }
 
+/// How fast a hit car turns, in radians per second
+pub const SPIN: u64 = 11
+
+/// The player hits a car: the harder the hit, the more speed, push and spin it takes away.
+pub fn knock(mut s: [f64], i: u64) {
+    let dx = s[ei(i, EX)] - s[PX]
+    let side = if absf(dx) < 0.4 { signf(s[ei(i, EX)]) } else { signf(dx) }
+    let closing = clampf(s[SPEED] - s[ei(i, EVZF)], 0.0, 30.0)
+    hurt(mut s, 15.0, 0.68)
+    s[ei(i, STATE)] = 1.0
+    s[ei(i, TIMER)] = 0.0
+    s[ei(i, EVZF)] += 2.0 + closing * 0.55
+    s[ei(i, EVXF)] = side * (3.0 + closing * 0.12)
+    s[ei(i, SPIN)] = side * (1.2 + closing * 0.09)
+}
+
+/// A hit car slides and turns until it stops. It can still be pushed aside, but it does no more damage.
+pub fn spin_out(mut s: [f64], i: u64, dt: f64) {
+    s[ei(i, TIMER)] += dt
+    s[ei(i, EVZF)] = toward(s[ei(i, EVZF)], 0.0, 9.0 * dt)
+    s[ei(i, EVXF)] = toward(s[ei(i, EVXF)], 0.0, 2.4 * dt)
+    s[ei(i, SPIN)] = if s[ei(i, EVZF)] > 0.5 { toward(s[ei(i, SPIN)], 0.0, 0.7 * dt) } else { toward(s[ei(i, SPIN)], 0.0, 8.0 * dt) }
+    s[ei(i, EYAW)] += s[ei(i, SPIN)] * dt
+    let x = s[ei(i, EX)] + s[ei(i, EVXF)] * dt
+    s[ei(i, EX)] = clampf(x, -7.6, 7.6)
+    if absf(x) > 7.6 { s[ei(i, EVXF)] *= -0.3 }
+    if near(s, i, 1.8, 4.0) {
+        s[ei(i, EVXF)] = signf(s[ei(i, EX)] - s[PX]) * 5.0
+        if s[ei(i, EZ)] > s[PZ] {
+            s[ei(i, EVZF)] = if s[ei(i, EVZF)] < s[SPEED] { s[SPEED] } else { s[ei(i, EVZF)] }
+            s[SPEED] -= 10.0 * dt
+        }
+    }
+    // The truck shoves it out of the way too
+    let ahead = s[ei(i, EZ)] - s[ei(0, EZ)]
+    let tx = s[ei(i, EX)] - s[ei(0, EX)]
+    if ahead > -2.0 && ahead < 19.0 && absf(tx) < 2.5 { s[ei(i, EVXF)] = signf(tx) * 6.0 }
+}
+
 pub fn step_truck(mut s: [f64], c: Input, dt: f64) {
     let _ = walls(mut s, 8.0, 7.0)
     s[TIME_LEFT] -= dt
@@ -254,7 +293,7 @@ pub fn step_truck(mut s: [f64], c: Input, dt: f64) {
                     s[ei(i, TYPE)] = 0.0
                     hurt(mut s, 12.0, 0.8)
                 }
-            } else {
+            } else if s[ei(i, STATE)] > 0.0 { spin_out(mut s, i, dt) } else {
                 // Other drivers get out of the truck's way
                 let dz = s[ei(i, EZ)] - rear
                 if dz > -4.0 && dz < 70.0 && absf(s[ei(i, EX)] - s[ei(0, A)]) < 3.2 {
@@ -262,10 +301,7 @@ pub fn step_truck(mut s: [f64], c: Input, dt: f64) {
                     s[ei(i, A)] = if a > 0.0 { a - 4.0 } else { a + 4.0 }
                 }
                 s[ei(i, EX)] = toward(s[ei(i, EX)], s[ei(i, A)], 4.5 * dt)
-                if near(s, i, 1.8, 4.2) && s[SAFE_T] <= 0.0 {
-                    hurt(mut s, 15.0, 0.68)
-                    s[ei(i, EVZF)] += 9.0
-                }
+                if near(s, i, 1.8, 4.2) && s[SAFE_T] <= 0.0 { knock(mut s, i) }
             }
             if s[ei(i, EZ)] < s[PZ] - 40.0 { s[ei(i, TYPE)] = 0.0 }
         }

@@ -56,7 +56,7 @@ function carTrim(kind, S, shell) {
   kit(kind + 'Amber', glow('#ff9a2c', 1.1), shell, [[.1, .06, .08, .73, .52, -n + .02]]);
 }
 function car(kind, color, opt = {}) {
-  const S = SHAPES[kind], g = new T.Group(), paint = carPaint(color);
+  const S = SHAPES[kind], g = new T.Group(), paint = carPaint(color); g.color = color;
   const shell = new T.Group(); g.add(shell); g.shell = shell;
   coachwork(kind, S, paint, paint, std('#0b1216', .05, .6, { envMapIntensity: 1.8 }), shell); contact(g, S.w, 4.5);
   for (const x of [-1, 1]) { mesh(box(.2, .12, .11), paint, x * S.w * .53, S.cab[0][1] + .1, -.75, shell); }
@@ -98,10 +98,11 @@ function truck() {
   // Origin is the trailer doors; everything else sits ahead of them.
   const g = new T.Group(); g.wheels = [];
   sideTex ||= canvasTex(1024, 256, (c, w, h) => { c.fillStyle = '#e8e4d9'; c.fillRect(0, 0, w, h); c.fillStyle = '#1d5c63'; c.fillRect(0, 170, w, 40); c.font = '700 104px "Saira Extra Condensed",sans-serif'; c.textAlign = 'center'; c.fillText('ORDINARY TOASTERS LTD', w / 2, 132); });
-  mesh(box(2.6, 2.9, 11.5), std('#e8e4d9', .6), 0, 2.65, -5.8, g);
+  const fine = (w, h, d, a, b, c) => geos[`f${w},${h},${d}`] ||= new T.BoxGeometry(w, h, d, a, b, c); // enough points to bend in a crash
+  mesh(fine(2.6, 2.9, 11.5, 10, 12, 24), std('#e8e4d9', .6), 0, 2.65, -5.8, g);
   for (const s of [-1, 1]) { const p = mesh(new T.PlaneGeometry(11.4, 2.8), new T.MeshStandardMaterial({ map: sideTex, roughness: .6 }), s * 1.31, 2.65, -5.8, g); p.rotation.y = s * Math.PI / 2; }
-  for (const x of [-.65, .65]) { mesh(box(1.22, 2.7, .06), std('#cfcabd', .5, .2), x, 2.65, 0, g); mesh(box(.05, 2.5, .08), std('#777', .4, .8), x * .5, 2.65, .04, g); mesh(box(.4, .18, .08), glow('#ff1a10', 2.6), x * 1.6, 1.05, .03, g); }
-  mesh(box(2.4, .16, .3), std('#e33b22', .5), 0, .75, 0, g);
+  for (const x of [-.65, .65]) { mesh(fine(1.22, 2.7, .06, 8, 16, 1), std('#cfcabd', .5, .2), x, 2.65, 0, g); mesh(fine(.05, 2.5, .08, 1, 16, 1), std('#777', .4, .8), x * .5, 2.65, .04, g); mesh(box(.4, .18, .08), glow('#ff1a10', 2.6), x * 1.6, 1.05, .03, g); }
+  mesh(fine(2.4, .16, .3, 16, 1, 2), std('#e33b22', .5), 0, .75, 0, g);
   mesh(box(2.5, 2.7, 2.6), std('#1d5c63', .4, .4), 0, 2.3, -13.6, g); mesh(box(2.3, .9, .06), std('#0b1216', .1, .6), 0, 2.9, -14.92, g); mesh(box(2.4, 1.3, 1.1), std('#1d5c63', .4, .4), 0, 1.4, -15.3, g);
   for (const z of [-1.4, -2.7, -11.6, -14.8]) for (const x of [-1.1, 1.1]) g.wheels.push(wheel(g, x, .5, z, 1.36));
   g.bay = mesh(box(.9, .7, .9), std('#a3713f', .9), 0, 1.9, 1.2, g); g.bay.visible = false;
