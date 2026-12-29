@@ -72,7 +72,7 @@ function car(kind, color, opt = {}) {
   g.wheels = [];
   for (const [x, z] of [[-.86, -S.at[0]], [.86, -S.at[0]], [-.86, -S.at[1]], [.86, -S.at[1]]]) g.wheels.push(wheel(g, x, .37, z));
   if (opt.cop) {
-    mesh(box(S.w + .02, .34, 1.7), std('#f2f4f5', .35, .3), 0, .72, .05, shell);
+    mesh(geos.copDoor ||= new T.BoxGeometry(S.w + .02, .34, 1.7, 8, 3, 12), std('#f2f4f5', .35, .3), 0, .72, .05, shell);
     mesh(box(1.2, .08, .3), std('#15181a'), 0, 1.58, .3, shell);
     g.lampL = mesh(box(.5, .15, .26), glow('#ff2216', 4).clone(), -.33, 1.66, .3, shell); g.lampR = mesh(box(.5, .15, .26), glow('#1c6bff', 4).clone(), .33, 1.66, .3, shell);
   }

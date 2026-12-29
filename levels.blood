@@ -399,6 +399,12 @@ pub fn tumble(mut s: [f64], i: u64, dt: f64) {
         s[ei(i, EY)] = 0.0
         s[ei(i, A)] = 0.0 - s[ei(i, A)] * 0.35
     }
+    // It slides to a stop on the road, and bounces off the shop fronts
+    if s[ei(i, EY)] < 0.03 { s[ei(i, EVXF)] *= 1.0 - 2.5 * dt }
+    if absf(s[ei(i, EX)]) > 15.0 {
+        s[ei(i, EX)] = signf(s[ei(i, EX)]) * 15.0
+        s[ei(i, EVXF)] *= -0.3
+    }
     if s[ei(i, TIMER)] <= 0.0 { s[ei(i, TYPE)] = 0.0 }
 }
 

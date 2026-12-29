@@ -466,3 +466,17 @@ test "a car hit in the truck job spins, stops and only hurts once" {
         assert s[PZ] > s[ei(4, EZ)]
     }
 }
+
+test "a thrown police car stays out of the buildings" {
+    for k in 0..2 {
+        let s: [f64; 640] = [0.0; 640]
+        setup(mut s, 3, 5)
+        put(mut s, 4, COP, if k == 0 { -8.0 } else { 8.0 }, 0.0, 20.0)
+        wreck(mut s, 4)
+        s[ei(4, EVXF)] = if k == 0 { -15.0 } else { 15.0 }
+        while s[ei(4, TYPE)] == COP {
+            tumble(mut s, 4, 1.0 / 120.0)
+            assert absf(s[ei(4, EX)]) <= 15.0
+        }
+    }
+}

@@ -39,6 +39,13 @@ pub fn coast(mut s: [f64], dt: f64) {
             s[ei(i, EZ)] += s[ei(i, EVZF)] * dt
             if !riding { s[ei(i, EVZF)] *= 1.0 - 0.7 * dt }
             if s[ei(i, TYPE)] == COP && s[ei(i, STATE)] == 9.0 { tumble(mut s, i, dt) }
+            // A car that wrecked the player keeps spinning
+            if s[ei(i, TYPE)] == TRAFFIC && s[ei(i, STATE)] > 0.0 && s[ei(i, EVZF)] > 0.5 {
+                s[ei(i, EX)] = clampf(s[ei(i, EX)] + s[ei(i, EVXF)] * dt, -7.6, 7.6)
+                s[ei(i, EVXF)] = toward(s[ei(i, EVXF)], 0.0, 2.4 * dt)
+                s[ei(i, EYAW)] += s[ei(i, SPIN)] * dt
+                s[ei(i, SPIN)] = toward(s[ei(i, SPIN)], 0.0, 0.7 * dt)
+            }
         }
     }
 }
