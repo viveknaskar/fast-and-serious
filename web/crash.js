@@ -5,9 +5,9 @@ const wreckage = (() => {
   const rough = (x, y, z) => Math.sin(x * 9 + z * 5) * .5 + Math.sin(y * 13 + x * 4) * .3 + Math.sin(z * 17 + y * 7) * .3; // folds in the metal
 
   // Bodywork ---------------------------------------------------------------------------------------
-  const dead = () => std('#1b1c1d', .35, .3), scratched = m => { const k = '#' + m.color.getHexString(T.SRGBColorSpace) + 'bent'; return paints[k] ||= Object.assign(m.clone(), { vertexColors: true, clearcoatRoughness: .3, side: T.DoubleSide }); };
+  const dead = () => std('#1b1c1d', .35, .3), scratched = m => { const k = '#' + m.color.getHexString(T.SRGBColorSpace) + 'bent'; return paints[k + (m.detail || '')] ||= Object.assign(m.clone(), m.detail ? { onBeforeCompile: m.onBeforeCompile } : {}, { vertexColors: true, clearcoatRoughness: .3, side: T.DoubleSide }); };
   // Cracks run out from two points, front and back, drawn on the glass itself
-  const cracked = () => mats.cracked ||= Object.assign(new T.MeshStandardMaterial({ color: '#141c21', roughness: .18, metalness: .3, envMapIntensity: 1.5 }), {
+  const cracked = clear => mats['cracked' + !!clear] ||= Object.assign(new T.MeshStandardMaterial({ color: '#141c21', roughness: .18, metalness: .3, envMapIntensity: 1.5, transparent: !!clear, opacity: clear ? .62 : 1 }), {
     onBeforeCompile(s) {
       s.vertexShader = 'varying vec3 vO;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position;');
       s.fragmentShader = `varying vec3 vO;
@@ -19,7 +19,7 @@ const wreckage = (() => {
           float ray=(1.-smoothstep(.002,.002+px*1.4,(.5-abs(fract(k)-.5))*d*.48))*step(d,far)*.75;
           vec2 s=vec2(vO.x+vO.z*.35,vO.y*1.3+vO.z*.8);float fine=(1.-smoothstep(.02,.16,grain(s*34.)))*smoothstep(.42,.08,d+.12*h1(floor(s*9.)));
           return clamp(ray+fine*.8+smoothstep(.3,.02,d)*.45,0.,1.);}
-        ` + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat ck=max(split(vec3(.28,1.16,-.7)),split(vec3(-.3,1.18,1.25)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.6,.67,.7),ck*.8);');
+        ` + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat ck=max(split(vec3(.28,1.16,-.7)),split(vec3(-.3,1.18,1.25)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.6,.67,.7),ck*.8);diffuseColor.a=max(diffuseColor.a,ck*.9);');
     },
   });
   // Pushes every point near `p` along `d`. Metal further along the car buckles upwards.
@@ -39,7 +39,7 @@ const wreckage = (() => {
       }
       a.needsUpdate = true; if (col) col.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere();
       if (o.mat.emissiveIntensity > 1 && o.mat.emissive?.getHex()) { v.set(0, 0, 0).applyMatrix4(rel); if (v.distanceTo(p) < r * .8) m.material = dead(); }
-      if (glass && o.mat.metalness === .6 && o.mat.roughness < .07) m.material = cracked();
+      if (glass && o.mat.metalness === .6 && o.mat.roughness < .07) m.material = cracked(o.mat.transparent);
     });
     if (car.wheels && car.shell) { let best = 1.1, hit; for (const g of car.wheels) { const l = Math.hypot(g.position.x - p.x, g.position.z - p.z); if (l < best) { best = l; hit = g; } } if (hit) hit.rotation.z = Math.sign(hit.position.x) * Math.min(.28, depth * .5); }
   }
@@ -95,7 +95,7 @@ const wreckage = (() => {
   function heat() {
     cool(); warm = new T.Group(); // three.js picks the shadow program for bent paint only when it follows loose parts
     const one = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), chips.im.material, 1); one.setMatrixAt(0, M.makeScale(.001, .001, .001)); one.setColorAt(0, C3.set('#fff')); one.castShadow = true; one.frustumCulled = false; warm.add(one);
-    for (const m of [scratched(carPaint(GARAGE[chosen].paint)), cracked(), dead()]) { const g = new T.BoxGeometry(1, 1, 1); g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(72).fill(1), 3)); const b = mesh(g, m, 0, 0, 0, warm); b.scale.setScalar(.001); b.frustumCulled = false; } scene.add(warm); warmN = 3;
+    for (const m of [scratched(bodyPaint(chosen)), scratched(carPaint(GARAGE[chosen].paint)), cracked(), cracked(true), dead()]) { const g = new T.BoxGeometry(1, 1, 1); g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(72).fill(1), 3)); const b = mesh(g, m, 0, 0, 0, warm); b.scale.setScalar(.001); b.frustumCulled = false; } scene.add(warm); warmN = 3;
   }
   const drop = (f, x, vel, s, life, color) => { const o = f.p[f.at = (f.at + 1) % f.n]; o.x.copy(x); o.v.copy(vel); o.s.copy(s); o.life = o.max = life; o.f = null; o.ax.set(rnd(), rnd(), rnd()).normalize(); o.w = 6 + Math.random() * 18; o.q.setFromAxisAngle(o.ax, Math.random() * 6); f.im.setColorAt(f.at, C3.set(color).multiplyScalar(f === sparks ? 5 : 1)); f.im.instanceColor.needsUpdate = true; return o; };
   const LIT = { 2: .66, 4: .6, 6: 1.12 }; // smoke is as bright as the job's light; fire is not

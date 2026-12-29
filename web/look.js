@@ -74,20 +74,24 @@ function kit(key, mat, parent, list, both = true) {
 }
 const ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 // A car skin: the side profile swept across the width with round shoulders, and curved sides with wheel arches
-function loft(key, pts, width, { lift = .06, r = .11, narrow = [.62, .2], taper = 0, arches } = {}) {
+// `sculpt` gives a player's car swollen wings and a crease along the side.
+const sideOf = {}; // half width of a skin at [along, height], so handles and trim can sit on it
+function loft(key, pts, width, { lift = .06, r = .11, narrow = [.62, .2], taper = 0, arches, sculpt } = {}) {
   if (geos[key]) return geos[key];
   const sh = new T.Shape(); sh.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) p.length === 4 ? sh.quadraticCurveTo(...p) : sh.lineTo(p[0], p[1]);
   let line = []; const raw = sh.getPoints(8); raw.forEach((p, i) => { const q = raw[i + 1]; if (!q || p.distanceTo(q) < 1e-4) return; const k = Math.max(1, Math.ceil(p.distanceTo(q) / .12)); for (let j = 0; j < k; j++) line.push([p.x + (q.x - p.x) * j / k, p.y + (q.y - p.y) * j / k]); }); line.push([raw[raw.length - 1].x, raw[raw.length - 1].y]);
   for (let k = 0; k < 2; k++) line = line.map((p, i) => i && i < line.length - 1 ? [(line[i - 1][0] + p[0] * 2 + line[i + 1][0]) / 4, (line[i - 1][1] + p[1] * 2 + line[i + 1][1]) / 4] : p); // soften corners
   const N = line.length, nrm = line.map((_, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(N - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; }), end = Math.max(...pts.map(p => Math.abs(p[0])));
-  const half = (s, y) => width / 2 * (1 - Math.max(0, y - narrow[0]) * narrow[1]) * (1 - taper * ease(end - .9, end, Math.abs(s)) ** 1.5) * (1 - .1 * Math.max(0, .5 - y));
+  const half = (s, y) => width / 2 * (1 - Math.max(0, y - narrow[0]) * narrow[1]) * (1 - taper * ease(end - .9, end, Math.abs(s)) ** 1.5) * (1 - .1 * Math.max(0, .5 - y)) + (sculpt ? .016 * Math.exp(-(((y - sculpt) / .05) ** 2)) - .02 * Math.exp(-(((y - sculpt + .17) / .09) ** 2)) + arches.at.reduce((a, c) => a + .042 * Math.exp(-(((s - c) / .46) ** 2)) * ease(.3, sculpt, y) * (1 - ease(sculpt + .1, sculpt + .3, y)), 0) : 0); sideOf[key] = half;
   const pos = [], idx = [], cols = [-1, -.985, -.95, -.9, -.84, -.67, -.5, -.33, -.16, 0, .16, .33, .5, .67, .84, .9, .95, .985, 1], C = cols.length, e0 = .84;
   line.forEach(([s, y], i) => { const [nx, ny] = nrm[i]; for (const u of cols) { const k = Math.max(0, (Math.abs(u) - e0) / (1 - e0)), off = lift - r * (1 - Math.sqrt(1 - k * k)); pos.push(u * half(s + nx * off, y + ny * off), y + ny * off, -(s + nx * off)); } if (i < N - 1) for (let c = 0; c < C - 1; c++) { const a = i * C + c; idx.push(a, a + 1, a + C, a + 1, a + C + 1, a + C); } });
   const inn = line.map(([s, y], i) => [s + nrm[i][0] * (lift - r), y + nrm[i][1] * (lift - r)]), s0 = Math.min(...inn.map(p => p[0])), s1 = Math.max(...inn.map(p => p[0])), top = s => { let m = -9; for (let i = 0; i < N - 1; i++) { const a = inn[i], b = inn[i + 1]; if ((a[0] - s) * (b[0] - s) <= 0) { const t = a[0] === b[0] ? 1 : (s - a[0]) / (b[0] - a[0]); m = Math.max(m, a[1] + (b[1] - a[1]) * t); } } return m; };
   const base = s => { const a = pts[0], b = pts[pts.length - 1]; let y = a[1] + (b[b.length - 1] - a[1]) * (s - a[0]) / (b[b.length - 2] - a[0]) - (arches ? .06 : 0); if (arches) for (const c of arches.at) if (Math.abs(s - c) < arches.r) y = Math.max(y, arches.y + Math.sqrt(arches.r ** 2 - (s - c) ** 2)); return y; };
-  const st = []; for (let i = 0; i <= 72; i++) st.push(s0 + 1e-4 + (s1 - s0 - 2e-4) * i / 72); if (arches) for (const c of arches.at) st.push(c - arches.r + 1e-4, c - arches.r - 1e-4, c + arches.r - 1e-4, c + arches.r + 1e-4); st.sort((a, b) => a - b); while (st[0] < s0 + 1e-4) st.shift(); while (st[st.length - 1] > s1 - 1e-4 + 1e-9) st.pop(); const V = 7;
+  const st = []; for (let i = 0; i <= 72; i++) st.push(s0 + 1e-4 + (s1 - s0 - 2e-4) * i / 72); if (arches) for (const c of arches.at) st.push(c - arches.r + 1e-4, c - arches.r - 1e-4, c + arches.r - 1e-4, c + arches.r + 1e-4); st.sort((a, b) => a - b); while (st[0] < s0 + 1e-4) st.shift(); while (st[st.length - 1] > s1 - 1e-4 + 1e-9) st.pop(); const V = sculpt ? 15 : 7, tops = pos.length / 3;
   for (const d of [-1, 1]) { const o = pos.length / 3; st.forEach((s, i) => { const t = top(s) + .006, b = Math.min(t, base(s)); for (let v = 0; v < V; v++) { const y = b + (t - b) * v / (V - 1); pos.push(d * half(s, y), y, -s); if (i < st.length - 1 && v < V - 1) { const a = o + i * V + v; d < 0 ? idx.push(a, a + 1, a + V, a + 1, a + V + 1, a + V) : idx.push(a, a + V, a + 1, a + 1, a + V, a + V + 1); } } }); }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return geos[key] = g;
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  if (sculpt) { const rest = new Float32Array(pos.length / 3 * 4); for (let i = 0; i < pos.length / 3; i++) rest.set([pos[i * 3], pos[i * 3 + 1], -pos[i * 3 + 2], i < tops ? 0 : 1], i * 4); g.setAttribute('rest', new T.BufferAttribute(rest, 4)); } // where each point sits on the undamaged car
+  return geos[key] = g;
 }
 const paints = {};
 const carPaint = c => paints[c] ||= new T.MeshPhysicalMaterial({ color: c, roughness: .42, metalness: .35, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 1.25 });
@@ -97,8 +101,8 @@ function contact(g, w, l) { // the soft dark patch that sits a car on the road
   blobTex ||= canvasTex(128, 128, (c, n) => { c.filter = 'blur(11px)'; c.fillStyle = '#000'; c.fillRect(28, 24, n - 56, n - 48); });
   const m = new T.Mesh(geos.blob ||= new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mats.blob ||= new T.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: .78, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.scale.set(w * 1.75, 1, l * 1.5); m.position.y = .035; g.add(m); g.blob = m;
 }
-function coachwork(kind, S, paint, roof, glass, parent) {
-  mesh(loft(kind + 'B', S.body, S.w, { taper: .13, arches: { at: S.at, r: .44, y: .36 } }), paint, 0, 0, 0, parent); mesh(box(S.w - .56, .34, 3.4), std('#08090a', 1), 0, .46, 0, parent);
+function coachwork(kind, S, paint, roof, glass, parent, sculpt) {
+  mesh(loft(kind + 'B', S.body, S.w, { sculpt, taper: sculpt ? .17 : .13, arches: { at: S.at, r: .44, y: .36 } }), paint, 0, 0, 0, parent); mesh(box(S.w - .56, .34, 3.4), std('#08090a', 1), 0, .46, 0, parent);
   mesh(loft(kind + 'C', S.cab, S.w - .22, { lift: .03, r: .07, narrow: [.95, .34] }), glass, 0, 0, 0, parent); mesh(loft(kind + 'R', S.roof, S.w - .42, { lift: .045, r: .05, narrow: [.95, .25] }), roof, 0, 0, 0, parent);
   const w = y => (S.w - .22) / 2 * (1 - (y - .95) * .34) - .012, [a, b, c, d] = S.cab, at_ = (p, k) => [k * w(p[1]), p[1] + .02, -p[0]], mid = (b[0] + c[0]) / 2 - .08;
   for (const k of [-1, 1]) { strut(at_(a, k), at_(b, k), .085, roof, parent); strut(at_(d, k), at_(c, k), .06, roof, parent); strut(at_([mid - .05, a[1]], k), at_([mid, (b[1] + c[1]) / 2], k), .06, std('#0d0f10', .5, .2), parent); strut(at_(b, k), at_(c, k), .06, roof, parent); }
