@@ -1,0 +1,61 @@
+name: Bug report
+description: Something in the game is broken, confusing or unfair
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Tell us what you did, what happened and what you expected. You can drag in a picture or video.
+    validations:
+      required: true
+  - type: dropdown
+    id: job
+    attributes:
+      label: Which job?
+      options:
+        - Quarter mile
+        - The truck job
+        - Sideways pass
+        - Safe driving
+        - Endless runway
+        - Window shopping
+        - Ice breaker
+        - Menu or garage
+        - More than one
+    validations:
+      required: true
+  - type: dropdown
+    id: car
+    attributes:
+      label: Which car?
+      options:
+        - The Magistrate
+        - The Auditor
+        - The Intern
+        - The Notary
+        - The Foreman
+        - More than one
+        - Not sure
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: "e.g. iPhone 15 with Safari, or Windows laptop with Chrome"
+    validations:
+      required: true
+  - type: dropdown
+    id: controls
+    attributes:
+      label: How were you playing?
+      options:
+        - Keyboard
+        - Touch, phone upright
+        - Touch, phone sideways
+        - Other
+  - type: textarea
+    id: errors
+    attributes:
+      label: Error messages
+      description: Optional. If you know how to open the browser console, paste any red messages here.
+      render: text

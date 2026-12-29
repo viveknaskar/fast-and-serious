@@ -1,0 +1,15 @@
+name: Idea
+description: Suggest a change or something new
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What's your idea?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it make the game better?
+      description: Optional. For example, a moment that felt confusing, too easy or too hard.
