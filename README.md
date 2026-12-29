@@ -16,18 +16,18 @@ Nothing to install. Works with a keyboard or a touch screen.
 <table>
 <tr>
 <td width="50%"><img src="docs/quarter-mile.jpg" alt="Quarter mile: the red car leading the yellow car past a cheering crowd"><br><b>Quarter mile.</b> Beat the yellow car.</td>
-<td width="50%"><img src="docs/truck-job.jpg" alt="The truck job: chasing a cargo truck through the desert at sunset"><br><b>The truck job.</b> Take five crates. It is still moving.</td>
+<td width="50%"><img src="docs/truck-job.jpg" alt="The truck job: the red car crumpling the back of a silver car behind a cargo truck at sunset"><br><b>The truck job.</b> Take five crates. It is still moving.</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/sideways-pass.jpg" alt="Sideways pass: drifting around a mountain bend at night"><br><b>Sideways pass.</b> Slide around the mountain.</td>
+<td width="50%"><img src="docs/sideways-pass.jpg" alt="Sideways pass: the red car throwing sparks off the guard rail at night"><br><b>Sideways pass.</b> Slide around the mountain.</td>
 <td width="50%"><img src="docs/safe-driving.jpg" alt="Safe driving: a police car thrown into the air by a towed safe"><br><b>Safe driving.</b> The safe does the talking.</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/endless-runway.jpg" alt="Endless runway: the red car driving up to the ramp of a moving cargo plane"><br><b>Endless runway.</b> Boarding is now open.</td>
-<td width="50%"><img src="docs/window-shopping.jpg" alt="Window shopping: a hatchback flying between two towers"><br><b>Window shopping.</b> Next stop: the other tower.</td>
+<td width="50%"><img src="docs/endless-runway.jpg" alt="Endless runway: a jeep ramming the red car behind a moving cargo plane"><br><b>Endless runway.</b> Boarding is now open.</td>
+<td width="50%"><img src="docs/window-shopping.jpg" alt="Window shopping: a hatchback bursting through the glass of a tower"><br><b>Window shopping.</b> Next stop: the other tower.</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/ice-breaker.jpg" alt="Ice breaker: a submarine breaking through the ice ahead of the car"><br><b>Ice breaker.</b> Yes, that is a submarine.</td>
+<td width="50%"><img src="docs/ice-breaker.jpg" alt="Ice breaker: a torpedo exploding behind the red car, with a submarine in the distance"><br><b>Ice breaker.</b> Yes, that is a submarine.</td>
 <td width="50%"><img src="docs/garage.jpg" alt="The garage: the cars lined up with their headlights on"><br><b>The garage.</b> Five cars. Pick one.</td>
 </tr>
 </table>
