@@ -47,17 +47,25 @@ function wheel(parent, x, y, z, r = 1, rim = '#c9ced2', arms = 3) {
   for (let i = 0; i < arms; i++) mesh(spoke, std(rim, .25, .95), 0, 0, 0, spin).rotation.x = i * Math.PI / arms;
   parent.add(g); return g;
 }
+// Everything that is not paint on a traffic car: lamp housings, grille, bumpers, plates, sills, handles and door gaps
+function carTrim(kind, S, shell) {
+  S.nose ||= Math.max(...S.body.map(p => p[p.length - 2])); S.tail ||= -Math.min(...S.body.map(p => p[0])); const n = S.nose, t = S.tail, h = S.w / 2;
+  kit(kind + 'Dark', std('#0d0f10', .6, .2), shell, [[.38, .2, .1, .6, .66, -n + .02], [.84, .15, .1, 0, .66, -n + .01], [S.w - .3, .16, .16, 0, .43, -n + .02], [S.w - .14, .07, .3, 0, .29, -n + .14], [.4, .2, .1, .6, .76, t - .02], [S.w - .3, .2, .16, 0, .42, t - .03], [.05, .1, 1.7, h - .03, .33, 0], [.014, .4, .016, h - .004, .68, -.72], [.014, .4, .016, h - .004, .68, .62], [.5, .012, .02, .3, S.cab[3][1] + .05, -S.cab[3][0] - .02]]);
+  kit(kind + 'Chrome', std('#c4cacd', .22, 1), shell, [[.76, .02, .04, 0, .63, -n - .045], [.76, .02, .04, 0, .69, -n - .045], [.03, .035, .18, h + .004, .82, .36], [.03, .035, .18, h + .004, .82, -.42]]);
+  kit(kind + 'Plate', std('#e9e6d8', .7), shell, [[.46, .11, .03, 0, .44, -n - .07], [.46, .11, .03, 0, .45, t + .06]]);
+  kit(kind + 'Amber', glow('#ff9a2c', 1.1), shell, [[.1, .06, .08, .73, .52, -n + .02]]);
+}
 function car(kind, color, opt = {}) {
   const S = SHAPES[kind], g = new T.Group(), paint = carPaint(color);
   const shell = new T.Group(); g.add(shell); g.shell = shell;
   coachwork(kind, S, paint, paint, std('#0b1216', .05, .6, { envMapIntensity: 1.8 }), shell); contact(g, S.w, 4.5);
-  for (const x of [-1, 1]) { mesh(box(.2, .12, .11), paint, x * S.w * .53, S.cab[0][1] + .1, -.75, shell); for (const z of [-.72, .62]) mesh(box(.02, .46, .02), std('#0c0d0e', .9), x * S.w / 2 * .995, .64, z, shell); }
+  for (const x of [-1, 1]) { mesh(box(.2, .12, .11), paint, x * S.w * .53, S.cab[0][1] + .1, -.75, shell); }
+  carTrim(kind, S, shell);
   mesh(box(S.w - .1, .12, 4.1), std('#0c0d0e', .9), 0, .3, 0, shell);
   if (opt.stripes) for (const x of [-.2, .2]) mesh(profile(kind + 's', S.body.map(p => p.length === 4 ? [p[0], p[1] + .066, p[2], p[3] + .066] : [p[0] * 1.004, p[1] + .066]), .2, 0), std(opt.stripes, .35, .2), x, 0, 0, shell);
-  for (const x of [-.68, .68]) {
-    mesh(box(.4, .13, .1), glow('#fff3d6', 3), x, .64, -2.24, shell); mesh(box(.46, .12, .1), glow('#ff1a10', 2.4), x, .72, 2.27, shell);
+  for (const x of [-.6, .6]) {
+    mesh(box(.3, .12, .1), glow('#fff3d6', 3), x, .66, -S.nose - .02, shell); mesh(box(.32, .13, .1), glow('#ff1a10', 2.4), x, .76, S.tail + .01, shell);
   }
-  mesh(box(1.1, .2, .1), std('#090a0b', .6), 0, .5, -2.3, shell); mesh(box(.5, .13, .04), std('#e9e6d8', .7), 0, .5, 2.33, shell);
   if (opt.wing) { mesh(box(1.7, .05, .36), paint, 0, 1.27, 1.98, shell); for (const x of [-.6, .6]) mesh(box(.05, .32, .2), std('#0c0d0e'), x, 1.12, 1.98, shell); }
   if (opt.scoop) mesh(box(.5, .16, .7), std('#0c0d0e', .5, .3), 0, 1.0, -1.35, shell);
   for (const x of [-.45, .45]) mesh(cyl(.06, .06, .3, 10), std('#b9bec2', .3, 1), x, .32, 2.25, shell).rotation.x = Math.PI / 2;
@@ -75,6 +83,9 @@ function jeep() {
   mesh(box(1.95, .62, 4.1), p, 0, .85, 0, s); mesh(box(1.8, .5, 1.5), p, 0, 1.2, -1.2, s); mesh(box(1.7, .55, .06), std('#0b1216', .1, .6), 0, 1.6, -.45, s);
   for (const x of [-.85, .85]) mesh(box(.08, 1.0, .08), std('#151710'), x, 1.6, .9, s); mesh(box(1.8, .08, 1.5), std('#30382a'), 0, 2.08, .25, s);
   for (const x of [-.65, .65]) { mesh(box(.3, .24, .08), glow('#fff3d6', 3), x, 1.15, -2.08, s); mesh(box(.22, .16, .08), glow('#ff1a10', 2), x, .9, 2.08, s); }
+  kit('jeepA', p, s, [[.34, .1, 1.15, .98, 1.02, -1.3], [.34, .1, 1.15, .98, 1.02, 1.3], [1.5, .1, 1.1, 0, 1.48, -1.25]]);
+  kit('jeepB', std('#151710', .8), s, [[1.95, .16, .22, 0, .62, -2.16], [1.95, .16, .22, 0, .62, 2.16], [.06, .3, .05, .12, 1.18, -1.97], [.06, .3, .05, .3, 1.18, -1.97], [1.7, .06, .07, 0, 1.9, -.45], [.06, .62, .07, .84, 1.6, -.45], [.62, .5, .16, .45, 1.32, .35], [.62, .16, .5, .45, 1.15, .12], [.12, .06, 1.9, 1.02, .52, 0]]);
+  kit('jeepC', std('#6b7346', .8), s, [[.26, .5, .16, .6, 1.38, 2.12]]); const spare = mesh(tyreGeo, std('#141516', .92), 0, 1.25, 2.2, s); spare.rotation.y = Math.PI / 2;
   g.wheels = []; for (const [x, z] of [[-.95, -1.3], [.95, -1.3], [-.95, 1.3], [.95, 1.3]]) g.wheels.push(wheel(g, x, .46, z, 1.24)); return g;
 }
 function canvasTex(w, h, draw, repeat) {

@@ -23,7 +23,12 @@ function playerCar(i) {
   mesh(box(S.w - .12, .12, nose - tail - .4), dark, 0, .3, -(nose + tail) / 2, b);
   both(x => { mesh(box(.03, .5, .025), dark, x, .67, -.72, b); mesh(box(.03, .5, .025), dark, x, .67, .62, b); mesh(box(.035, .04, .2), chrome, x, .8, .42, b); mesh(box(.2, .13, .12), paint, x * 1.06, S.cab[0][1] + .12, -.72, b); mesh(box(.05, .09, S.at[0] - S.at[1] - 1), dark, x, .3, -.02, b); }, hw);
   mesh(box(.5, .13, .03), std('#e9e6d8', .7), 0, .48, -tail + .06, b);
+  // Shared small parts: front plate, lower lip, lamp housings and wipers
+  kit(k + 'Lip', dark, b, [[S.w - .2, .06, .3, 0, .27, -nose + .16], [.52, .012, .02, .32, S.cab[3][1] + .05, -S.cab[3][0] - .02], [S.w - .36, .14, .14, 0, .38, tail * -1 - .04]]);
+  mesh(box(.46, .11, .03), std('#e9e6d8', .7), 0, k === 'gt' ? .49 : k === 'pickup' ? .62 : .45, -nose - (k === 'pickup' ? .1 : .1), b);
   if (k === 'muscle') {
+    kit('muscleGrille', std('#4c5357', .3, .9), b, [.55, .6, .68, .73].map(y => [.84, .014, .03, 0, y, -nose - .05])); kit('muscleBadge', chrome, b, [[.16, .07, .03, 0, .64, -nose - .07]]);
+    kit('muscleSide', glow('#ff9a2c', 1.1), b, [[.16, .06, .06, .74, .36, -nose + .04]]); kit('muscleChin', paint, b, [[1.62, .09, .2, 0, .34, -nose + .08]]);
     for (const x of [-.24, .24]) mesh(profile('ps', S.body.map(p => p.length === 4 ? [p[0], p[1] + .066, p[2], p[3] + .066] : [p[0] * 1.004, p[1] + .066]), .26, 0), trim, x, 0, 0, b);
     mesh(box(1.5, .24, .1), dark, 0, .64, -nose, b); both(x => { round(.12, glow('#fff3d6', 3), x, .64, -nose - .05); round(.155, chrome, x, .64, -nose - .01); }, .58); mesh(box(1.7, .1, .16), chrome, 0, .45, -nose, b); mesh(box(1.7, .1, .14), chrome, 0, .5, -tail + .02, b);
     mesh(box(.62, .15, .95), dark, 0, 1.0, -1.3, b); mesh(box(.5, .06, .06), chrome, 0, 1.03, -1.78, b); both(x => { for (const d of [0, .2, .4]) mesh(box(.13, .15, .07), glow('#ff1a10', 2.4), x + Math.sign(x) * d, .76, -tail + .01, b); }, .34);

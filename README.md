@@ -23,11 +23,11 @@ Nothing to install. Works with a keyboard or a touch screen.
 <td width="50%"><img src="docs/safe-driving.jpg" alt="Safe driving: a police car thrown into the air by a towed safe"><br><b>Safe driving.</b> The safe does the talking.</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/endless-runway.jpg" alt="Endless runway: a pickup driving up the ramp of a moving cargo plane"><br><b>Endless runway.</b> Boarding is now open.</td>
+<td width="50%"><img src="docs/endless-runway.jpg" alt="Endless runway: the red car driving up to the ramp of a moving cargo plane"><br><b>Endless runway.</b> Boarding is now open.</td>
 <td width="50%"><img src="docs/window-shopping.jpg" alt="Window shopping: a hatchback flying between two towers"><br><b>Window shopping.</b> Next stop: the other tower.</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/ice-breaker.jpg" alt="Ice breaker: a submarine breaking through the ice beside the car"><br><b>Ice breaker.</b> Yes, that is a submarine.</td>
+<td width="50%"><img src="docs/ice-breaker.jpg" alt="Ice breaker: a submarine breaking through the ice ahead of the car"><br><b>Ice breaker.</b> Yes, that is a submarine.</td>
 <td width="50%"><img src="docs/garage.jpg" alt="The garage: the cars lined up with their headlights on"><br><b>The garage.</b> Five cars. Pick one.</td>
 </tr>
 </table>
@@ -37,10 +37,10 @@ Nothing to install. Works with a keyboard or a touch screen.
 | | Job | What you have to do | Note from management |
 |:-:|---|---|---|
 | 1 | **Quarter mile** | Beat the yellow car to the finish line | *Risk level: moderate.* |
-| 2 | **The truck job** | Collect 5 crates from a moving truck before time runs out | *Contents: toasters. We did not choose the cargo.* |
+| 2 | **The truck job** | Take 5 crates from a moving truck in 100 seconds | *Contents: toasters. We did not choose the cargo.* |
 | 3 | **Sideways pass** | Slide around the bends to score 6,000 points | *Tyres are deducted from your pay.* |
 | 4 | **Safe driving** | Tow a heavy safe and swing it into 12 police cars | *Yes, that is why it is called safe driving.* |
-| 5 | **Endless runway** | Hook both wings of a moving plane, then drive into it before it takes off | *Nobody has ever measured this runway.* |
+| 5 | **Endless runway** | Hook both wings of a moving plane, then drive into the back of it within 75 seconds | *Nobody has ever measured this runway.* |
 | 6 | **Window shopping** | Jump out of the window into the next tower, twice, then stop before the last edge | *Parking validation is not available.* |
 | 7 | **Ice breaker** | Outrun a submarine, reach the ramp and jump the gap | *The submarine is also very serious.* |
 
@@ -61,7 +61,8 @@ Each job is worth up to three stars. Your best results are saved in your browser
 | Key | Action |
 |---|---|
 | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Drive |
-| <kbd>Space</kbd> | The job's special move: shift up, slide or whip |
+| <kbd>Space</kbd> | The job's special move: gear up, slide or whip |
+| <kbd>E</kbd> | Gear up. In jobs 2 to 7, press it when the engine bar is green for a burst of speed |
 | <kbd>Shift</kbd> or <kbd>N</kbd> | Nitro |
 | <kbd>R</kbd> | Restart |
 | <kbd>P</kbd> or <kbd>Esc</kbd> | Pause |

@@ -66,6 +66,12 @@ function merge(list) {
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); for (const p of parts) { pos.set(p.attributes.position.array, o); nor.set(p.attributes.normal.array, o); o += p.attributes.position.count * 3; }
   g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); return g;
 }
+// Many small boxes as one shape, so extra detail costs one draw. Each is [width, height, depth, x, y, z, turn].
+// `both` repeats the ones off the centre line on the other side.
+function kit(key, mat, parent, list, both = true) {
+  geos[key] ||= merge(list.flatMap(([w, h, d, x, y, z, turn = 0]) => (both && x ? [1, -1] : [1]).map(s => new T.BoxGeometry(w, h, d).rotateY(turn * s).translate(x * s, y, z))));
+  return mesh(geos[key], mat, 0, 0, 0, parent);
+}
 const ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 // A car skin: the side profile swept across the width with round shoulders, and curved sides with wheel arches
 function loft(key, pts, width, { lift = .06, r = .11, narrow = [.62, .2], taper = 0, arches } = {}) {

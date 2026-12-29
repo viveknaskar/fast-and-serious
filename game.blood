@@ -19,6 +19,8 @@ pub fn setup(mut s: [f64], level: u64, seed: u64) {
         5 => setup_towers(mut s),
         _ => setup_ice(mut s),
     }
+    // Jobs that begin at speed begin in the right gear
+    if level > 0 { gearbox(mut s, Input { steer: 0.0, gas: 0.0, brake: 0.0, act: false, nitro: false, gear: false }, tune(level).top, 0.0) }
 }
 
 /// After the result is in, things roll on for the closing shot. Nothing here can change it.
@@ -41,8 +43,10 @@ pub fn coast(mut s: [f64], dt: f64) {
     }
 }
 
-pub fn step(mut s: [f64], c: Input, dt: f64) {
+pub fn step(mut s: [f64], raw: Input, dt: f64) {
     let level = s[LEVEL].to_u64()
+    // The quarter mile has one button for gears, so the gear button works as that one
+    let c = if level == 0 { Input { act: raw.act || raw.gear, ..raw } } else { raw }
     if s[STATUS] == 0.0 {
         s[COUNT] -= dt
         if level == 0 { rev_drag(mut s, c, dt) }
@@ -54,6 +58,7 @@ pub fn step(mut s: [f64], c: Input, dt: f64) {
             if level == 0 { launch_drag(mut s) }
         }
         s[PREV_ACT] = if c.act { 1.0 } else { 0.0 }
+        s[PREV_UP] = if c.gear { 1.0 } else { 0.0 }
         return
     }
     if s[STATUS] != 1.0 {
@@ -76,6 +81,7 @@ pub fn step(mut s: [f64], c: Input, dt: f64) {
         bottles(mut s)
     }
     s[PREV_ACT] = if c.act { 1.0 } else { 0.0 }
+    s[PREV_UP] = if c.gear { 1.0 } else { 0.0 }
 }
 
 @export("fs_len")
@@ -100,11 +106,11 @@ pub fn fs_car(car: u32, stat: u32) -> f64 {
 }
 
 @export("fs_tick")
-pub fn fs_tick(mut s: [f64], steer: f64, gas: f64, brake: f64, act: u32, nitro: u32, dt: f64) {
-    step(mut s, Input { steer, gas, brake, act: act != 0, nitro: nitro != 0 }, dt)
+pub fn fs_tick(mut s: [f64], steer: f64, gas: f64, brake: f64, act: u32, nitro: u32, gear: u32, dt: f64) {
+    step(mut s, Input { steer, gas, brake, act: act != 0, nitro: nitro != 0, gear: gear != 0 }, dt)
 }
 
-/// The robot's pedals for this moment: steer, gas, brake, action, nitro. Drives the demo mode.
+/// The robot's pedals for this moment: steer, gas, brake, action, nitro, gear. Drives the demo mode.
 @export("fs_bot")
 pub fn fs_bot(s: [f64], mut out: [f64]) {
     let c = bot(s)
@@ -113,6 +119,7 @@ pub fn fs_bot(s: [f64], mut out: [f64]) {
     out[2] = c.brake
     out[3] = if c.act { 1.0 } else { 0.0 }
     out[4] = if c.nitro { 1.0 } else { 0.0 }
+    out[5] = if s[LEVEL] > 0.0 && in_green(s) && s[PREV_UP] < 0.5 { 1.0 } else { 0.0 }
 }
 
 @export("fs_curve")
@@ -127,7 +134,7 @@ pub fn root(flag: u32) -> u32 {
         let one: [f64; 640] = [0.0; 640]
         fs_init(mut one, 0, 1, 0)
         let _ = fs_car(0, 0)
-        fs_tick(mut one, 0.0, 0.0, 0.0, 0, 0, 0.01)
+        fs_tick(mut one, 0.0, 0.0, 0.0, 0, 0, 0, 0.01)
         let two: [f64; 8] = [0.0; 8]
         fs_bot(one, mut two)
         let _ = fs_curve(0, 0.0)

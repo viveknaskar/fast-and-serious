@@ -51,6 +51,14 @@ pub const PHASE: u64 = 39
 pub const NEXT_Z: u64 = 40
 pub const TIME_LEFT: u64 = 41
 pub const CAR: u64 = 42
+/// Whether the gear button was down last step
+pub const PREV_UP: u64 = 43
+/// Bit per gear whose bonus is used up
+pub const SPENT: u64 = 44
+/// Seconds until the next gear bonus is allowed
+pub const GEAR_WAIT: u64 = 45
+/// Engine speed where this gear turns green, for the bar and the driving tip. 2 means no green now.
+pub const GREEN_AT: u64 = 46
 
 // Entity fields
 pub const TYPE: u64 = 0
@@ -106,6 +114,7 @@ pub struct Input {
     brake: f64
     act: bool
     nitro: bool
+    gear: bool
 }
 
 /// How a car handles on one level.
@@ -236,8 +245,55 @@ pub fn drive(mut s: [f64], c: Input, t: Tune, k: f64, dt: f64) {
     let aim = (if v > 1.0 { clampf(s[VX] / (v + 6.0), -0.5, 0.5) } else { 0.0 }) + s[DRIFT]
     s[YAW] += (aim - s[YAW]) * clampf(9.0 * dt, 0.0, 1.0)
     s[SAFE_T] = clampf(s[SAFE_T] - dt, 0.0, 9.0)
-    s[RPM] = clampf(0.25 + 0.7 * (v % 14.0) / 14.0, 0.0, 1.0)
-    s[GEAR] = clampf(1.0 + (v / 14.0).to_u64().to_f64(), 1.0, 6.0)
+    gearbox(mut s, c, t.top, dt)
+}
+
+/// Where each gear starts, as a share of the job's top speed. The last gear runs on into nitro speed.
+pub const SPLIT: [f64; 7] = [0.0, 0.25, 0.4, 0.55, 0.7, 0.82, 1.2]
+/// The green is the last part of a gear.
+pub const GREEN: f64 = 0.62
+pub const GEAR_KICK: f64 = 1.5
+
+pub fn spent(s: [f64], g: u64) -> bool { s[SPENT].to_u64() & (1 << g) != 0 }
+pub fn in_green(s: [f64]) -> bool { s[RPM] >= s[GREEN_AT] && s[GREEN_AT] < 1.5 }
+
+/// The gears of jobs 2 to 7. The car changes gear by itself; pressing the button in the green adds a
+/// kick of speed. Each gear pays once, and pays again only after the car has slowed enough
+/// to change down into it, which always costs more speed than the kick gives.
+pub fn gearbox(mut s: [f64], c: Input, top: f64, dt: f64) {
+    let v = s[SPEED]
+    let g = (clampf(s[GEAR], 1.0, 6.0) - 1.0).to_u64()
+    s[GEAR_WAIT] = clampf(s[GEAR_WAIT] - dt, 0.0, 9.0)
+    while g < 5 && v >= SPLIT[g + 1] * top {
+        s[SPENT] = (s[SPENT].to_u64() | (1 << g)).to_f64()
+        g += 1
+    }
+    // A change in the green lands a little below the next gear, so changing down needs more room than that
+    while g > 0 && v < (SPLIT[g] - (SPLIT[g] - SPLIT[g - 1]) * 0.45) * top {
+        g -= 1
+        if spent(s, g) { s[SPENT] = (s[SPENT].to_u64() - (1 << g)).to_f64() }
+    }
+    let part = (v / top - SPLIT[g]) / (SPLIT[g + 1] - SPLIT[g])
+    let able = s[GROUND] > 0.5 && c.gas > 0.1 && !(s[LEVEL] == 4.0 && s[PHASE] > 0.0)
+    if c.gear && s[PREV_UP] < 0.5 && able && g < 5 && !spent(s, g) && s[GEAR_WAIT] <= 0.0 {
+        s[SPENT] = (s[SPENT].to_u64() | (1 << g)).to_f64()
+        let x = s[PX]
+        let z = s[PZ]
+        if part >= GREEN {
+            s[SPEED] = v + GEAR_KICK
+            s[GEAR_WAIT] = 2.0
+            s[NOTE] = 4.0
+            g += 1
+            part = 0.0
+            emit(mut s, EV_GOOD, x, z)
+        } else {
+            s[NOTE] = 5.0
+            emit(mut s, EV_BAD, x, z)
+        }
+    }
+    s[GEAR] = g.to_f64() + 1.0
+    s[RPM] = 0.25 + 0.7 * clampf(part, 0.0, 1.0)
+    s[GREEN_AT] = if able && g < 5 && !spent(s, g) && s[GEAR_WAIT] <= 0.0 { 0.25 + 0.7 * GREEN } else { 2.0 }
 }
 
 /// Keeps the car between walls. Returns true on a hard hit.

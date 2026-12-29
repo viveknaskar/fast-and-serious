@@ -26,12 +26,12 @@ pub fn dodge(s: [f64], want: f64, look: f64, half: f64) -> f64 {
 pub fn steer_to(s: [f64], x: f64, gain: f64) -> f64 { clampf((x - s[PX] - s[VX] * 0.12) * gain, -1.0, 1.0) }
 pub fn hold_speed(s: [f64], v: f64, steer: f64) -> Input {
     let d = v - s[SPEED]
-    Input { steer, gas: clampf(d * 0.6, 0.0, 1.0), brake: clampf(d * -0.25, 0.0, 1.0), act: false, nitro: false }
+    Input { steer, gas: clampf(d * 0.6, 0.0, 1.0), brake: clampf(d * -0.25, 0.0, 1.0), act: false, nitro: false, gear: false }
 }
 
 pub fn bot(s: [f64]) -> Input {
     let level = s[LEVEL].to_u64()
-    let idle = Input { steer: 0.0, gas: 1.0, brake: 0.0, act: false, nitro: false }
+    let idle = Input { steer: 0.0, gas: 1.0, brake: 0.0, act: false, nitro: false, gear: false }
     if level == 0 {
         if s[STATUS] == 0.0 { return Input { gas: if s[RPM] < 0.68 { 1.0 } else { 0.0 }, ..idle } }
         return Input { act: s[RPM] >= 0.9 && s[PREV_ACT] < 0.5, nitro: s[GEAR] >= 3.0, ..idle }
@@ -139,7 +139,7 @@ pub fn lazy(level: u64) -> f64 {
     setup(mut s, level, 5)
     let n: u64 = 0
     while n < 18000 && s[STATUS] < 2.0 {
-        step(mut s, Input { steer: 0.0, gas: 1.0, brake: 0.0, act: false, nitro: false }, 1.0 / 120.0)
+        step(mut s, Input { steer: 0.0, gas: 1.0, brake: 0.0, act: false, nitro: false, gear: false }, 1.0 / 120.0)
         n += 1
     }
     s[STATUS]
@@ -178,10 +178,10 @@ test "the twelfth wreck wins the safe job on the spot" {
 pub fn late(points: f64) -> (f64, f64) {
     let s: [f64; 640] = [0.0; 640]
     setup(mut s, 2, 3)
-    while s[STATUS] == 0.0 { step(mut s, Input { steer: 0.0, gas: 0.0, brake: 0.0, act: false, nitro: false }, 1.0 / 120.0) }
+    while s[STATUS] == 0.0 { step(mut s, Input { steer: 0.0, gas: 0.0, brake: 0.0, act: false, nitro: false, gear: false }, 1.0 / 120.0) }
     s[GOAL_A] = points
     s[TIME_LEFT] = 0.001
-    step(mut s, Input { steer: 0.0, gas: 0.0, brake: 0.0, act: false, nitro: false }, 1.0 / 120.0)
+    step(mut s, Input { steer: 0.0, gas: 0.0, brake: 0.0, act: false, nitro: false, gear: false }, 1.0 / 120.0)
     (s[STATUS], s[REASON])
 }
 test "enough points win the mountain when time runs out" {
@@ -209,8 +209,196 @@ test "the car stays inside the plane while boarding" {
     }
     assert s[PHASE] > 0.0
     while s[STATUS] == 1.0 {
-        step(mut s, Input { steer: 1.0, gas: 1.0, brake: 0.0, act: false, nitro: false }, 1.0 / 120.0)
+        step(mut s, Input { steer: 1.0, gas: 1.0, brake: 0.0, act: false, nitro: false, gear: false }, 1.0 / 120.0)
         assert absf(s[PX]) < 2.8
     }
     assert s[STATUS] == 2.0 && absf(s[PX]) < 0.3
+}
+
+// ── Bonus gear changes in jobs 2 to 7 ────────────────────────────────────────────────────────
+// How the robot uses the gear button: 0 never, 1 in every green, 2 as fast as it can
+
+pub fn with_gears(s: [f64], c: Input, how: u64) -> Input {
+    let up = s[PREV_UP] < 0.5
+    Input { gear: up && (how == 2 || (how == 1 && in_green(s))), ..c }
+}
+
+pub fn wins_shifting(level: u64, car: u64, how: u64) -> u64 {
+    let w: u64 = 0
+    for seed in 1..11u64 {
+        let s: [f64; 640] = [0.0; 640]
+        setup(mut s, level, seed * 7919)
+        s[CAR] = car.to_f64()
+        let n: u64 = 0
+        while n < 18000 && s[STATUS] < 2.0 {
+            let c = with_gears(s, bot(s), how)
+            step(mut s, c, 1.0 / 120.0)
+            n += 1
+        }
+        if s[STATUS] == 2.0 { w += 1 }
+    }
+    w
+}
+
+/// Speeds up on the runway with the gas held and counts bonuses. Returns (bonuses, speed after `steps`, too-early notes).
+pub fn pull_away(how: u64, steps: u64) -> (u64, f64, u64) {
+    let s: [f64; 640] = [0.0; 640]
+    setup(mut s, 4, 3)
+    s[STATUS] = 1.0
+    s[SPEED] = 0.0
+    s[GEAR] = 1.0
+    s[SPENT] = 0.0
+    let good: u64 = 0
+    let bad: u64 = 0
+    for _ in 0..steps {
+        let c = with_gears(s, Input { steer: 0.0, gas: 1.0, brake: 0.0, act: false, nitro: false, gear: false }, how)
+        s[EVENTS] = 0.0
+        drive(mut s, c, tune(4), 0.0, 1.0 / 120.0)
+        s[PREV_UP] = if c.gear { 1.0 } else { 0.0 }
+        let e = s[EVENTS].to_u64()
+        if e & EV_GOOD != 0 { good += 1 }
+        if e & EV_BAD != 0 { bad += 1 }
+    }
+    (good, s[SPEED], bad)
+}
+
+test "every car can win every job while changing gear" {
+    for c in 0..CARS { for l in 1..7u64 { assert wins_shifting(l, c, 1) >= 4 } }
+}
+
+test "each green gives one bonus and more speed" {
+    let none = pull_away(0, 1200)
+    let all = pull_away(1, 1200)
+    assert none.0 == 0 && none.2 == 0
+    assert all.0 >= 4 && all.0 <= 5 && all.2 == 0
+    assert all.1 > none.1
+}
+
+test "mashing the gear button gives nothing and costs nothing" {
+    let none = pull_away(0, 1200)
+    let mash = pull_away(2, 1200)
+    assert mash.0 == 0 && mash.2 == 5
+    assert absf(mash.1 - none.1) < 0.000001
+}
+
+test "holding the gear button is one press" {
+    let s: [f64; 640] = [0.0; 640]
+    setup(mut s, 6, 3)
+    let hold = Input { steer: 0.0, gas: 1.0, brake: 0.0, act: false, nitro: false, gear: true }
+    let heard: u64 = 0
+    for _ in 0..1200u64 {
+        s[EVENTS] = 0.0
+        step(mut s, hold, 1.0 / 120.0)
+        if s[EVENTS].to_u64() & (EV_GOOD | EV_BAD) != 0 { heard += 1 }
+    }
+    assert heard == 0
+}
+
+/// Speeding up and slowing down around one gear change must not pay out again and again.
+test "hovering around a gear change gives one bonus" {
+    let s: [f64; 640] = [0.0; 640]
+    setup(mut s, 1, 3)
+    s[STATUS] = 1.0
+    let good: u64 = 0
+    for n in 0..7200u64 {
+        let up = s[SPEED] < 32.5 || (n / 240) % 2 == 0
+        let c = with_gears(s, Input { steer: 0.0, gas: if up { 1.0 } else { 0.0 }, brake: if up { 0.0 } else { 0.4 }, act: false, nitro: false, gear: false }, 1)
+        s[EVENTS] = 0.0
+        if s[SPEED] > 38.0 { s[SPEED] = 38.0 }
+        drive(mut s, c, tune(1), 0.0, 1.0 / 120.0)
+        s[PREV_UP] = if c.gear { 1.0 } else { 0.0 }
+        if s[EVENTS].to_u64() & EV_GOOD != 0 { good += 1 }
+        assert s[SPEED] > 27.0
+    }
+    assert good <= 1
+}
+
+test "slowing down for another bonus always costs more than it gives" {
+    for l in 1..7u64 { for g in 1..5u64 { assert (SPLIT[g] - SPLIT[g - 1]) * 0.45 * tune(l).top > GEAR_KICK } }
+}
+
+test "no bonus in the air or without gas" {
+    for k in 0..2u64 {
+        let s: [f64; 640] = [0.0; 640]
+        setup(mut s, 6, 3)
+        s[STATUS] = 1.0
+        if k == 0 { s[GROUND] = 0.0 }
+        for _ in 0..600u64 {
+            s[SPEED] += 0.08
+            s[EVENTS] = 0.0
+            let c = Input { steer: 0.0, gas: if k == 0 { 1.0 } else { 0.0 }, brake: 0.0, act: false, nitro: false, gear: true }
+            s[PREV_UP] = 0.0
+            drive(mut s, c, tune(6), 0.0, 1.0 / 120.0)
+            assert s[EVENTS].to_u64() & (EV_GOOD | EV_BAD) == 0
+        }
+    }
+}
+
+test "changing gear and nothing else never wins" {
+    for l in 0..7u64 {
+        let s: [f64; 640] = [0.0; 640]
+        setup(mut s, l, 5)
+        let n: u64 = 0
+        while n < 18000 && s[STATUS] < 2.0 {
+            let c = with_gears(s, Input { steer: 0.0, gas: 1.0, brake: 0.0, act: false, nitro: false, gear: false }, if l == 0 { 2 } else { 1 })
+            step(mut s, c, 1.0 / 120.0)
+            n += 1
+        }
+        assert s[STATUS] == 3.0
+    }
+}
+
+/// In the quarter mile both buttons do the same thing, and pressing both is still one gear.
+test "either button changes gear in the quarter mile" {
+    for k in 0..3u64 {
+        let s: [f64; 640] = [0.0; 640]
+        setup(mut s, 0, 5)
+        s[STATUS] = 1.0
+        s[SPEED] = 17.0
+        for n in 0..60u64 {
+            step(mut s, Input { steer: 0.0, gas: 1.0, brake: 0.0, act: k != 1 && n < 40, nitro: false, gear: k != 0 && n >= 5 && n < 40 }, 1.0 / 120.0)
+        }
+        assert s[GEAR] == 2.0
+    }
+}
+
+/// Plays the quarter mile like a person: presses `delay` seconds after the green starts.
+/// `early` presses once too soon in first gear. Returns (won, perfect moves, metres ahead).
+pub fn person(car: u64, delay: f64, nitro: bool, early: bool) -> (bool, f64, f64) {
+    let s: [f64; 640] = [0.0; 640]
+    setup(mut s, 0, 5)
+    s[CAR] = car.to_f64()
+    let seen: f64 = 0.0
+    let n: u64 = 0
+    while n < 18000 && s[STATUS] < 2.0 {
+        let running = s[STATUS] == 1.0
+        seen = if running && in_green(s) { seen + 1.0 / 120.0 } else { 0.0 }
+        let slip = early && running && s[GEAR] == 1.0 && s[SPEED] > 7.0 && s[T1] <= 0.0 && s[GOAL_A] < 2.0 && s[NOTE] != 5.0
+        let tap = seen >= delay && s[PREV_ACT] < 0.5
+        let c = Input { steer: 0.0, gas: 1.0, brake: 0.0, act: slip || tap, nitro: nitro && s[GEAR] >= 3.0, gear: false }
+        step(mut s, c, 1.0 / 120.0)
+        n += 1
+    }
+    (s[STATUS] == 2.0, s[GOAL_A], s[GOAL_B])
+}
+
+/// The first greens used to last a quarter of a second, and the tip came before them.
+test "following the tips at human speed wins the quarter mile in every car" {
+    for c in 0..CARS {
+        for d in 0..6u64 {
+            let r = person(c, 0.1 + d.to_f64() * 0.1, true, false)
+            assert r.0 && r.1 == 6.0
+        }
+        assert person(c, 0.35, false, false).0
+        assert person(c, 0.35, true, true).0
+    }
+}
+
+test "an early press in the quarter mile keeps the gear" {
+    let s: [f64; 640] = [0.0; 640]
+    setup(mut s, 0, 5)
+    s[STATUS] = 1.0
+    s[SPEED] = 6.0
+    step(mut s, Input { steer: 0.0, gas: 1.0, brake: 0.0, act: true, nitro: false, gear: false }, 1.0 / 120.0)
+    assert s[GEAR] == 1.0 && s[NOTE] == 5.0
 }
