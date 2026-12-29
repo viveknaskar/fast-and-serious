@@ -402,3 +402,32 @@ test "an early press in the quarter mile keeps the gear" {
     step(mut s, Input { steer: 0.0, gas: 1.0, brake: 0.0, act: true, nitro: false, gear: false }, 1.0 / 120.0)
     assert s[GEAR] == 1.0 && s[NOTE] == 5.0
 }
+
+/// Forgets the gas until `late` seconds after Go, then follows the tips `delay` seconds after the green.
+pub fn late_start(car: u64, late: f64, delay: f64, nitro: bool) -> bool {
+    let s: [f64; 640] = [0.0; 640]
+    setup(mut s, 0, 5)
+    s[CAR] = car.to_f64()
+    let seen: f64 = 0.0
+    let n: u64 = 0
+    while n < 18000 && s[STATUS] < 2.0 {
+        let running = s[STATUS] == 1.0
+        seen = if running && in_green(s) { seen + 1.0 / 120.0 } else { 0.0 }
+        let gas = if running && s[TIME] >= late { 1.0 } else { 0.0 }
+        let c = Input { steer: 0.0, gas, brake: 0.0, act: seen >= delay && s[PREV_ACT] < 0.5, nitro: nitro && s[GEAR] >= 3.0, gear: false }
+        step(mut s, c, 1.0 / 120.0)
+        n += 1
+    }
+    s[STATUS] == 2.0
+}
+
+/// One slip used to lose the quarter mile, however well the rest was driven.
+test "a late start or slow hands can still win the quarter mile" {
+    for c in 0..CARS {
+        assert late_start(c, 0.4, 0.4, false)
+        assert late_start(c, 1.0, 0.4, true)
+        assert person(c, 1.0, false, false).0
+        assert person(c, 0.4, false, true).0
+        assert person(c, 1.4, true, false).0
+    }
+}

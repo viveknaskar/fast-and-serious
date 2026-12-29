@@ -138,9 +138,12 @@ pub fn step_drag(mut s: [f64], c: Input, dt: f64) {
     s[RPM] = clampf(v / TOPS[gear], 0.08, 1.03)
     s[GREEN_AT] = GREEN_FROM[gear]
     s[PX] = clampf(s[PX] + c.steer * 2.0 * dt * clampf(v / 20.0, 0.0, 1.0), -5.6, -1.4)
-    // The rival never misses a shift, but has no nitro.
+    // The rival never misses a shift, but has no nitro. It pulls hard while the player is level or ahead
+    // and eases off when the player falls behind, so one mistake does not decide the race.
     let rv = s[ei(0, EVZF)]
-    rv += (if s[TIME] < 0.22 { 0.0 } else { 16.8 * (1.0 - rv / 88.0) }) * dt
+    let level_with = clampf((s[PZ] - s[ei(0, EZ)] + 10.0) / 14.0, 0.0, 1.0)
+    let pull = 7.0 + 9.0 * level_with
+    rv += (if s[TIME] < 0.22 { 0.0 } else { pull * (1.0 - rv / 88.0) }) * dt
     s[ei(0, EVZF)] = rv
     s[ei(0, EZ)] += rv * dt
     s[GOAL_B] = s[PZ] - s[ei(0, EZ)]
