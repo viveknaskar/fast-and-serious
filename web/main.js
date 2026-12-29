@@ -127,7 +127,7 @@ const fx = (() => {
   return { points, add, burst(x, y, z, n, sp, o) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, e = Math.random(), k = sp * (.3 + Math.random()); add(x, y, z, Math.cos(a) * k, e * k * .9, Math.sin(a) * k, { ...o, c: Array.isArray(o.c) ? o.c[Math.random() * o.c.length | 0] : o.c }); } },
     step(dt) { points.material.uniforms.h.value = gl.domElement.height * .9; points.material.uniforms.lin.value = post ? 1.15 : 0; for (let i = 0; i < N; i++) { const q = p[i]; if (q.life > 0) { q.life -= dt; q.vy -= q.g * dt; const k = 1 - q.drag * dt; q.vx *= k; q.vz *= k; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; const u = Math.max(0, q.life / q.max); pos.set([q.x, q.y, q.z], i * 3); col.set([q.r, q.gg, q.b, q.a * u], i * 4); size[i] = q.s + q.grow * (1 - u); } else size[i] = 0, col[i * 4 + 3] = 0; } g.attributes.position.needsUpdate = g.attributes.tint.needsUpdate = g.attributes.size.needsUpdate = true; } };
 })();
-const FIRE = { c: ['#ffd27a', '#ff8a2c', '#ff4a1c'], s: .5, life: .6, a: 1, g: 6 }, SMOKE = { c: '#8d8f90', s: 1, grow: 4, life: 1.3, a: .32, g: -.6 }, ICE = { c: ['#ffffff', '#cfeef8', '#9fd0e2'], s: .5, life: 1.3, a: .95, g: 13 };
+const ICE = { c: ['#ffffff', '#cfeef8', '#9fd0e2'], s: .5, life: 1.3, a: .95, g: 13 };
 
 // ── State ──────────────────────────────────────────────────────────────────────────────────────
 let mode = 'menu', picked = 0, acc = 0, last = 0, shake = 0, endT = 0, clock = 0, prev = {}, note = 0, orbit = 0, camS = { x: 0, y: 0, k: 0 }, runs = 0, slow = 0;
@@ -164,11 +164,10 @@ function draw(dt) {
   const slide = S[27] > .5 ? Math.min(1, Math.abs(S[30]) * 1.8 + (l === 6 ? Math.abs(S[9]) * .03 : Math.max(0, Math.abs(S[9]) - 7) * .1) + (last_i.brake && v > 8 ? .7 : 0) + (l === 0 && S[35] > 0 && v > 1 ? .5 : 0) + (l === 0 && S[34] > 0 ? 1 : 0)) : 0;
   if (slide > .25 || l === 6) for (const d of [-.8, .8]) if (Math.random() < .55 && v > 3) fx.add(q1.x + wx * 1.5 + Math.cos(q1.h) * d, q1.y + .45, q1.z + wz * 1.5 + Math.sin(q1.h) * d, wx * v * -.35 + (Math.random() - .5) * 2, .8 + Math.random(), wz * v * -.35 + (Math.random() - .5) * 2, l === 6 ? { c: '#f4fdff', s: .5, grow: 2, life: .7, a: .5, g: 3 } : { c: l === 1 ? '#d8a884' : '#d9dcdd', s: .8, grow: 3.4, life: 1, a: .34, g: -.4 });
   if (l === 1 && v > 20 && Math.random() < .3 && Math.abs(S[5]) > 6) fx.add(q1.x, q1.y + .2, q1.z, 0, 1, 0, { c: '#d8a27c', s: 1, grow: 5, life: 1.2, a: .3 });
-  if (l !== 1 && l !== 3 && S[18] < 40 && S[18] > 0 && Math.random() < .3 && mode !== 'menu') fx.add(q1.x - wx * 1.6, q1.y + 1, q1.z - wz * 1.6, wx * -v * .5, 2, wz * -v * .5, { c: '#3a3d3f', s: .5, grow: 2.4, life: .9, a: .4 });
   // Everyone else
   for (let i = 0; i < 48; i++) {
     const o = 64 + i * 12, type = S[o], sl = slots[i], key = type ? (type === 2 || type === 11 ? type + ':' + (S[o + 10] | 0) : '' + type) : '';
-    if (key !== sl.key) { if (sl.obj) { sl.obj.visible = false; sl.obj.busy = false; } sl.key = key; sl.obj = key ? take(key, () => MAKE[type](S[o + 10] | 0)) : null; if (type === 2 || type === 5) wreckage.repair(sl.obj); if (sl.obj?.roll) sl.obj.roll.rotation.set(0, 0, 0); }
+    if (key !== sl.key) { if (sl.obj) { sl.obj.visible = false; sl.obj.busy = false; } sl.key = key; sl.obj = key ? take(key, () => MAKE[type](S[o + 10] | 0)) : null; if (type === 2 || type === 5 || type === 9) wreckage.repair(sl.obj); if (sl.obj?.roll) sl.obj.roll.rotation.set(0, 0, 0); }
     if (!type) continue; const m = sl.obj, z = S[o + 3], rel = S[o + 5]; at(z, S[o + 1], S[o + 2], q2); m.position.set(q2.x, q2.y, q2.z); m.rotation.set(W.slope && z > 0 ? -Math.atan(W.slope) : 0, -(q2.h + S[o + 6]), 0, 'YXZ');
     if (m.wheels) for (const w of m.wheels) w.spin.rotation.x -= rel * dt / .4;
     if (m.jolt) { m.shell.rotation.set(0, 0, 0); wreckage.rock(m, dt); }
@@ -179,37 +178,37 @@ function draw(dt) {
     else if (type === 12) { m.spinner.rotation.y = t * 2.4; m.position.y += Math.sin(t * 3 + i) * .15; }
     else if (type === 13) { m.lane.material.opacity = S[o + 8] > 0 ? .22 + .2 * Math.sin(t * 22) : .26; if (Math.random() < .7) fx.add(q2.x, q2.y + .4, q2.z + 2, 0, 1, 0, { c: '#ffffff', s: .5, grow: 3, life: .6, a: .5 }); }
     else if (type === 14) m.scale.setScalar(S[o + 9]);
-    else if (type === 11) { if (S[o + 7] && !m.dead) { m.dead = true; m.visible = false; fx.burst(q2.x, q2.y + 1.6, q2.z, 46, 11, { ...ICE, c: ['#e6f7fb', '#bfe0e8', '#d8b04a'] }); } if (!S[o + 7]) { m.dead = false; m.visible = true; } }
+    else if (type === 11) { if (S[o + 7] && !m.dead) { m.dead = true; m.visible = false; wreckage.shatter(S[o + 10] | 0, q2.x, q2.y, q2.z, S); } if (!S[o + 7]) { m.dead = false; m.visible = true; } }
     else if (type === 15) { m.position.y += -.4 + Math.sin(t * 1.3) * .3; for (let k = 0; k < 2; k++) fx.add(q2.x + (Math.random() - .5) * 9, .3, q2.z - 2 + Math.random() * 6, (Math.random() - .5) * 9, 4 + Math.random() * 6, (Math.random() - .5) * 9, { ...ICE, s: .9, c: ICE.c[k] }); }
     else if (type === 16) { const k = S[o + 2]; m.visible = S[o + 7] > 0; m.position.y = -16 + k * 15.5; m.rotation.set(.34 - k * .1, -.12, .08); if (m.visible && k < 1) for (let n = 0; n < 5; n++) fx.add(q2.x + (Math.random() - .5) * 12, .3, q2.z + (Math.random() - .5) * 24, (Math.random() - .5) * 8, 6 + Math.random() * 9, (Math.random() - .5) * 8, { ...ICE, s: 1.3 }); }
     else if (type === 3) { const h = S[31]; m.bay.visible = h > .02 && live; m.bay.position.set(0, 1.9 - h * .5, .6 + h * 4.6); }
   }
   if (l !== 3) cable.visible = false;
   if (l === 0) W.bulbs.forEach((b, i) => { const c = S[4], on = S[2] === 0 ? (i < 3 && c < 3 - i * .9) : i === 3; b.material.emissiveIntensity = on ? 5 : .05; });
-  events(S); if (l === 1 || l === 3) { hero.updateMatrixWorld(); wreckage.step(S, dt); }
+  events(S); if (l) { hero.updateMatrixWorld(); wreckage.step(S, dt, slide); }
   // Camera rides the road a fixed distance back
   const [cd, ch, fov] = JOBS[l].cam, boost = S[17] > 0 ? 1 : 0, k = Math.min(1, 7 * dt); if (!camS.k) { camS.x = S[5]; camS.y = q1.y; camS.k = 1; camS.f = fov; camS.d = cd; } camS.x += (S[5] - camS.x) * k; camS.y += (q1.y - camS.y) * Math.min(1, (S[27] > .5 ? 14 : 7) * dt); const rush = l === 0 && mode === 'play' && live ? Math.max(0, Math.min(1, (v - 10) / 50)) : 0; streaks(S[7], v, calm ? 0 : rush); camS.f += (fov + v * .24 + boost * 9 + (calm ? 0 : rush * 14) - camS.f) * Math.min(1, 3 * dt); camS.d += (cd + v * .012 + boost - rush * 1.6 - camS.d) * Math.min(1, 3 * dt);
   const lim = W.half - .8, narrow = Math.max(1, Math.min(1.45, 1.15 / cam.aspect)), cx = l === 5 ? Math.max(-lim, Math.min(lim, camS.x * .9)) : camS.x * .88;
   if (mode === 'garage') { // showroom: the car turns, the camera stays
     hero.rotation.set(0, calm ? 2.5 : clock * .45 + 2.4, 0); const wide = Math.max(1, 1.25 / cam.aspect), r = 7.2 * wide; at(S[7] - r, 0, 0, q2); cam.position.set(q2.x, 2.5, q2.z); cam.lookAt(q1.x, seenH < 520 ? .5 : -.55 * wide, q1.z); if (cam.fov !== 46) { cam.fov = 46; cam.updateProjectionMatrix(); } camS.k = 0;
-  } else if (S[2] >= 2 || mode === 'menu') { orbit += dt * (mode === 'menu' ? .1 : .3); const w = mode === 'menu' ? .75 * Math.sin(orbit) : (l === 1 || l === 3) && S[3] === 1 ? 2.5 * ease(0, 3.2, endT) : Math.min(1.1, endT * .3), r = camS.d * (l === 5 ? 1 : 1.05) * narrow; const a = q1.h + w; cam.position.set(q1.x - Math.sin(a) * r, camS.y + ch * (l === 5 ? .9 : .82), q1.z + Math.cos(a) * r); if (l === 5) { at(S[7] - camS.d, cx, 0, q2); cam.position.set(q2.x, camS.y + ch, q2.z); } if (l === 2 && mode === 'menu') { at(S[7] - camS.d, camS.x * .8, 0, q2); cam.position.set(q2.x, q1.y + ch, q2.z); } if (l === 4 && S[2] === 2) hero.visible = true; cam.lookAt(q1.x, camS.y + (mode === 'menu' ? .2 : .9), q1.z); }
+  } else if (S[2] >= 2 || mode === 'menu') { orbit += dt * (mode === 'menu' ? .1 : .3); const w = mode === 'menu' ? .75 * Math.sin(orbit) : l && S[3] === 1 ? (l === 2 || (l === 6 && Math.abs(S[79] - S[7]) < 45 && S[77] < S[5]) ? -2.5 : 2.5) * ease(0, 3.2, endT) : Math.min(1.1, endT * .3), r = camS.d * (l === 5 ? 1 : 1.05) * narrow; const a = q1.h + w; cam.position.set(q1.x - Math.sin(a) * r, camS.y + ch * (l === 5 ? .9 : .82), q1.z + Math.cos(a) * r); if (l === 5 && S[3] === 1) cam.position.x = Math.max(-8.2, Math.min(8.2, cam.position.x)); else if (l === 5) { at(S[7] - camS.d, cx, 0, q2); cam.position.set(q2.x, camS.y + ch, q2.z); } if (l === 2 && mode === 'menu') { at(S[7] - camS.d, camS.x * .8, 0, q2); cam.position.set(q2.x, q1.y + ch, q2.z); } if (l === 4 && S[2] === 2) hero.visible = true; cam.lookAt(q1.x, camS.y + (mode === 'menu' ? .2 : .9), q1.z); }
   else { at(S[7] - camS.d * narrow, cx, 0, q2); cam.position.set(q2.x, camS.y + (ch - rush * .85) * (narrow > 1.2 ? 1.2 : 1) + (W.slope ? W.slope * camS.d * .6 : 0), q2.z); at(S[7] + 9, camS.x * .94, 0, q2); cam.lookAt(q2.x, camS.y + (S[27] > .5 ? 1.0 : -.8) - (W.slope || 0) * 9, q2.z); }
   if (rush > .4 && !calm) { const r = (rush - .4) * (boost ? .07 : .035); cam.position.x += (Math.random() - .5) * r; cam.position.y += (Math.random() - .5) * r; }
   if (shake > 0 && !calm) { cam.position.x += (Math.random() - .5) * shake; cam.position.y += (Math.random() - .5) * shake; shake = Math.max(0, shake - dt * 1.6); } if (Math.abs(cam.fov - camS.f) > .02) { cam.fov = Math.min(100, camS.f); cam.updateProjectionMatrix(); }
   sun.target.position.set(q1.x - wx * 12, q1.y, q1.z - wz * 12); sun.position.copy(sun.target.position).addScaledVector(W.dir, 120); sky3.position.copy(cam.position); fx.step(dt);
   gl.setViewport(0, 0, seenW, seenH); gl.setScissorTest(false); if (post) post.render(scene, cam, calm || mode !== 'play' ? 0 : Math.min(1, rush * .8 + boost * .35), W.night); else gl.render(scene, cam);
   if (l === 6 && mode === 'play' && S[2] === 1) { // rear-view mirror, so the submarine is not just a number
-    const m = $('mir').getBoundingClientRect(), w = m.width, h = m.height, x = m.left, y = seenH - m.bottom; mirror.position.set(q1.x, q1.y + 2.6, q1.z); mirror.lookAt(q1.x + wx * 30, q1.y + 1.6, q1.z + wz * 30); hero.visible = false; gl.shadowMap.autoUpdate = false; if (post) { for (const m of shiny) m.visible = true; post.inset(scene, mirror, w, h); } gl.setViewport(x, y, w, h); gl.setScissor(x, y, w, h); gl.setScissorTest(true); post ? post.showInset() : gl.render(scene, mirror); gl.setScissorTest(false); gl.shadowMap.autoUpdate = true; hero.visible = true; }
+    const m = $('mir').getBoundingClientRect(), w = m.width, h = m.height, x = m.left, y = seenH - m.bottom; mirror.position.set(q1.x, q1.y + 2.6, q1.z); mirror.lookAt(q1.x + wx * 30, q1.y + 1.6, q1.z + wz * 30); wreckage.veil(false); hero.visible = false; gl.shadowMap.autoUpdate = false; if (post) { for (const m of shiny) m.visible = true; post.inset(scene, mirror, w, h); } gl.setViewport(x, y, w, h); gl.setScissor(x, y, w, h); gl.setScissorTest(true); post ? post.showInset() : gl.render(scene, mirror); gl.setScissorTest(false); gl.shadowMap.autoUpdate = true; wreckage.veil(true); hero.visible = true; }
   if (mode === 'play') snd.drive(S[2] === 0 && l !== 0 ? .15 : S[14], last_i.gas || 0, v, slide * Math.min(1, v / 10), boost, cops && S[2] < 2); hud(S, dt);
 }
 function events(S) {
   const e = S[22] | 0; if (!e) return; S[22] = 0; const p = at(S[24], S[23], 0, q2), play = mode === 'play', y = level === 5 ? hero.position.y : p.y; note = S[37];
-  if (e & 4 && (level === 1 || level === 3)) { hero.updateMatrixWorld(); const k = wreckage.hit(S, slots); shake = .3 + k * .45; if (play) snd.crunch(k); if (play && !calm && k > .55) slow = .32; $('hurt').animate?.([{ opacity: .22 }, { opacity: 0 }], 420); }
-  else if (e & 4) { shake = .55; if (play) snd.crash(); fx.burst(hero.position.x, hero.position.y + .7, hero.position.z, 26, 8, FIRE); fx.burst(hero.position.x, hero.position.y + .7, hero.position.z, 5, 2, SMOKE); $('hurt').animate?.([{ opacity: .55 }, { opacity: 0 }], 420); }
+  if (e & 32) wreckage.land(S);
+  if (e & 4) { hero.updateMatrixWorld(); const k = wreckage.hit(S, slots); shake = .3 + k * .45; if (play) snd.crunch(k); if (play && !calm && k > .55) slow = .32; $('hurt').animate?.([{ opacity: .22 }, { opacity: 0 }], 420); }
   if (e & 16) { shake = .4; slow = play && !calm ? .28 : 0; if (play) { snd.crunch(1); snd.good(); flash('Smash', .7); } }
-  if (e & 128) { shake = .6; if (play) snd.boom(); fx.burst(p.x, y + .5, p.z, 60, 15, level === 6 ? { ...ICE, s: .9 } : { ...FIRE, s: 1 }); }
-  if (e & 32) { shake = .45; if (play) snd.crash(); fx.burst(hero.position.x, hero.position.y + .2, hero.position.z, 22, 7, level === 6 ? ICE : { ...SMOKE, c: '#e9e0d0' }); if (S[37] === 7 && play) flash(NOTES[7], 1); }
-  if (e & 1024) { if (play) { snd.whoosh(); if (level === 5) snd.hiss(6000, .5, .5, 'highpass'); } if (level === 5) fx.burst(hero.position.x, hero.position.y + 1.5, hero.position.z, 70, 13, { ...ICE, s: .3 }); }
+  if (e & 128) { shake = .6; if (play) snd.boom(); wreckage.boom(S, p.x, y, p.z); }
+  if (e & 32) { shake = .45; if (play) snd.crash(); if (S[37] === 7 && play) flash(NOTES[7], 1); }
+  if (e & 1024) { if (play) { snd.whoosh(); if (level === 5) snd.hiss(6000, .5, .5, 'highpass'); } if (level === 5) wreckage.window(S); }
   if (!play) return;
   if (e & 1) { snd.good(); flash(NOTES[note], .8); } if (e & 2) { snd.bad(); flash(NOTES[note], .8); } if (e & 8) { snd.good(); flash(level === 1 ? 'Crate secured' : level === 4 ? 'Hooked' : '+' + fmt(S[20] - (prev.pts || 0)), 1); prev.pts = S[20]; } if (e & 64) snd.nitro(); if (e & 2048) { snd.good(); flash('Nitro', .6); } if (e & 4096) { snd.beep(1); if (level) flash('Go', .7); else if (note === 3) flash(NOTES[3], .8); } if (e & 8192) snd.whoosh();
   if (e & 768) { snd.quiet(); e & 512 ? snd.win() : snd.lose(); }

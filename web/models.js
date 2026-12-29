@@ -80,7 +80,7 @@ function car(kind, color, opt = {}) {
 }
 function jeep() {
   const g = new T.Group(), p = std('#4e5a3a', .7, .1), s = new T.Group(); g.add(s); g.shell = s;
-  mesh(box(1.95, .62, 4.1), p, 0, .85, 0, s); mesh(box(1.8, .5, 1.5), p, 0, 1.2, -1.2, s); mesh(box(1.7, .55, .06), std('#0b1216', .1, .6), 0, 1.6, -.45, s);
+  mesh(geos.jeepBody ||= new T.BoxGeometry(1.95, .62, 4.1, 8, 3, 18), p, 0, .85, 0, s); mesh(geos.jeepHood ||= new T.BoxGeometry(1.8, .5, 1.5, 8, 3, 8), p, 0, 1.2, -1.2, s); mesh(box(1.7, .55, .06), std('#0b1216', .1, .6), 0, 1.6, -.45, s);
   for (const x of [-.85, .85]) mesh(box(.08, 1.0, .08), std('#151710'), x, 1.6, .9, s); mesh(box(1.8, .08, 1.5), std('#30382a'), 0, 2.08, .25, s);
   for (const x of [-.65, .65]) { mesh(box(.3, .24, .08), glow('#fff3d6', 3), x, 1.15, -2.08, s); mesh(box(.22, .16, .08), glow('#ff1a10', 2), x, .9, 2.08, s); }
   kit('jeepA', p, s, [[.34, .1, 1.15, .98, 1.02, -1.3], [.34, .1, 1.15, .98, 1.02, 1.3], [1.5, .1, 1.1, 0, 1.48, -1.25]]);
