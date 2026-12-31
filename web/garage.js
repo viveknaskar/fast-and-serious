@@ -45,7 +45,7 @@ function bodyPaint(i) {
       if(vR.w<.5&&y>.6){float e=fwidth(vR.x)+1e-5;diffuseColor.rgb=mix(diffuseColor.rgb,stripe,1.-smoothstep(.13-e*.5,.13+e*.5,abs(ax-.24)));}
       dirt=smoothstep(.62,.2,y)*(.35+.65*dn(vec2(ps*5.,y*9.+ax*3.)))*.5;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.13,.1),dirt);diffuseColor.rgb*=1.-.93*gap;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012),inside);`)
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nfloat dull=max(max(gap,inside),dirt*.9);material.clearcoat*=1.-dull;material.specularColor*=1.-max(gap,inside);material.roughness=mix(material.roughness,.95,dull);');
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nfloat dull=max(max(gap,inside),dirt*.9);material.clearcoat*=1.-dull;material.specularColor*=1.-max(gap,inside);material.roughness=mix(material.roughness,.95,dull);'); surfaced(m, s);
   }; return bodyPaints[i] = m;
 }
 // See-through glass, with fine heater wires across the back window
@@ -109,7 +109,7 @@ function playerCar(i) {
     put(.09, .1, S.at[0] - S.at[1] - .92, dark, s * (S.w / 2 - .06), .29, -(S.at[0] + S.at[1]) / 2); put(.2, .15, .02, black, s * (S.w / 2 - .17), .27, -S.at[1] + .5);
   }, 1);
   const no = plate({ muscle: 'GAVEL 1', gt: 'AUD1T', hatch: 'UNPAID', sport: 'S1GNED', pickup: 'OVERT1ME' }[k]), py = { muscle: .6, gt: .56, hatch: .62, sport: .56, pickup: .66 }[k];
-  put(.56, .17, .03, dark, 0, py, rear - .035); mesh(box(.46, .11, .012), no, 0, py, rear - .016, b); mesh(box(.46, .11, .012), no, 0, k === 'gt' ? .47 : k === 'pickup' ? .6 : .43, -nose - .1, b).rotation.y = Math.PI;
+  put(.56, .17, .03, dark, 0, py, rear - .025); mesh(box(.46, .11, .012), no, 0, py, rear - .003, b); mesh(box(.46, .11, .012), no, 0, k === 'gt' ? .47 : k === 'pickup' ? .6 : .43, -nose - .1, b).rotation.y = Math.PI;
   both(x => { put(.035, .02, .03, clear, x, py + .095, rear - .02); }, .12);
   { const [w1, w2] = [S.cab[3], S.cab[2]]; for (const x of [-.44, .2]) { const t = .1, m = strut([x, w1[1] + .055, -w1[0] - .02], [x + .5, w1[1] + (w2[1] - w1[1]) * t + .07, -(w1[0] + (w2[0] - w1[0]) * t) - .02], .016, black, b); } } // wipers
   const lights = (w, h, x, y, mat = red) => { put(w + .05, h + .05, .08, black, x, y, rear - .05); mesh(soft(w, h, .06), mat, x, y, rear - .015, b); };

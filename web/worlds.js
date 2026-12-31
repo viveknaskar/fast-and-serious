@@ -76,7 +76,7 @@ function pavingTex() {
 }
 function facade(lit, wall, frame) {
   const paint = night => canvasTex(512, 1024, (c, w, h) => { c.scale(2, 2); w = 256; h = 512; if (!night) { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.16)'); facade.g = g; } c.fillStyle = night ? '#000' : wall; c.fillRect(0, 0, w, h); for (let y = 0; y < 16; y++) for (let x = 0; x < 8; x++) { const on = R() < lit; if (night) { if (!on) continue; c.fillStyle = ['#ffd79a', '#ffe9c4', '#bfe0ff'][R() * 3 | 0]; c.globalAlpha = .4 + R() * .6; } else c.fillStyle = frame[R() * frame.length | 0]; if (night) { c.fillRect(x * 32 + 7, y * 32 + 8, 18, 17); c.globalAlpha = 1; continue; } const X = x * 32 + 7, Y = y * 32 + 8, f = c.fillStyle; c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(X - 2, Y - 2, 22, 21); c.fillStyle = f; c.fillRect(X, Y, 18, 17); c.fillStyle = 'rgba(255,255,255,.2)'; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + 11, Y); c.lineTo(X, Y + 13); c.fill(); if (R() < .4) { c.fillStyle = 'rgba(255,246,228,.6)'; c.fillRect(X, Y, 18, 3 + R() * 8); } c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(X + 8.4, Y, 1.2, 17); c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(X - 3, Y + 18, 24, 2); if (!x) { c.fillStyle = 'rgba(0,0,0,.13)'; c.fillRect(0, y * 32, w, 1.5); } } if (!night) { c.fillStyle = facade.g; c.fillRect(0, 0, w, h); } });
-  const m = { map: paint(false), roughness: .7, metalness: .1 }; const s = seed; if (lit) { m.emissiveMap = paint(true); m.emissive = '#ffffff'; m.emissiveIntensity = 1.1; } seed = s; return new T.MeshStandardMaterial(m);
+  const m = { map: paint(false), roughness: .7, metalness: .1 }; const s = seed; if (lit) { m.emissiveMap = paint(true); m.emissive = '#ffffff'; m.emissiveIntensity = 1.1; } seed = s; return raised(new T.MeshStandardMaterial(m), .12);
 }
 const unit = new T.BoxGeometry(1, 1, 1).translate(0, .5, 0);
 // A building: walls take the first material, the roof the second
@@ -87,7 +87,7 @@ function storeys(mat) {
   for (const t of [mat.map, mat.emissiveMap]) if (t) t.wrapS = t.wrapT = T.RepeatWrapping;
   mat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
     { vec3 e = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vec2 o = floor(fract(instanceMatrix[3].xz * .137) * vec2(8., 16.)) / vec2(8., 16.);
-      vUv = uv * vec2(max(1., floor((abs(normal.x) > .5 ? e.z : e.x) / 3.2 + .5)) / 8., floor(e.y / 3.6 + .5) / 16.) + o; }`); }; return mat;
+      vUv = uv * vec2(max(1., floor((abs(normal.x) > .5 ? e.z : e.x) / 3.2 + .5)) / 8., floor(e.y / 3.6 + .5) / 16.) + o; }`); surfaced(mat, s); }; return mat;
 }
 function roofTop() {
   return new T.MeshStandardMaterial({ roughness: .95, map: canvasTex(512, 512, (c, w, h) => {
@@ -142,7 +142,7 @@ function shopFronts(list) {
   for (const [q, lo, hi] of [[a, 0, cut], [b, cut, 1]]) { const u = q.attributes.uv, n = q.attributes.normal; for (let i = 0; i < u.count; i++) { const face = Math.abs(n.getX(i)) > .5; uv.push(face ? u.getX(i) : .004, face ? lo + u.getY(i) * (hi - lo) : lo + .03); } }
   for (const k of ['position', 'normal']) g.setAttribute(k, new T.BufferAttribute(new Float32Array([...a.attributes[k].array, ...b.attributes[k].array]), 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(uv), 2)); g.setIndex([...a.index.array, ...[...b.index.array].map(i => i + 24)]);
   g.setAttribute('pick', new T.InstancedBufferAttribute(new Float32Array(list.map(o => o.n)), 1));
-  const m = new T.MeshStandardMaterial({ map: tex, roughness: .35, metalness: .05 }); m.onBeforeCompile = s => { s.vertexShader = 'attribute float pick;\n' + s.vertexShader.replace('#include <uv_vertex>', 'vUv = (uv + vec2(mod(pick, 2.), 3. - floor(pick / 2.))) / vec2(2., 4.);'); };
+  const m = new T.MeshStandardMaterial({ map: tex, roughness: .35, metalness: .05 }); m.onBeforeCompile = s => { s.vertexShader = 'attribute float pick;\n' + s.vertexShader.replace('#include <uv_vertex>', 'vUv = (uv + vec2(mod(pick, 2.), 3. - floor(pick / 2.))) / vec2(2., 4.);'); surfaced(m, s); };
   many(g, m, list, false);
 }
 // Palm tops: arched fronds with separate leaflets, young ones pointing up and old ones hanging down
@@ -177,16 +177,16 @@ function crag(n, tall, low, top, rough = .34, fine = 1) {
   g.setAttribute('color', new T.BufferAttribute(col, 3)); return g;
 }
 const tuft = () => merge([0, 1, 2, 3, 4, 5].map(i => new T.ConeGeometry(.05, .5 + (i % 3) * .16, 3).translate(0, .26, 0).rotateX(.18 + (i % 3) * .16).rotateY(i * 1.05)));
-const ragged = o => new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .8, ...o });
+const ragged = o => made(o ? 'snow' : 'stone', new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .8, ...o }));
 
 const WORLDS = [
   // 0. Harbour drag strip, night
-  { len: 402, half: 7, sky: [[-1, '#0a1518'], [0, '#3d2c26'], [.08, '#1c2a31'], [.35, '#0a141b'], [1, '#04090d']], fog: ['#2a2624', 60, 620], sun: [-.4, .7, .3], sunC: '#9fc3dc', sunI: 1.5, hemi: ['#8fb0c2', '#6a4c38', 1.7], night: 1, exp: 1.35, build() {
+  { mist: [.0022, 9, 0], len: 402, half: 7, sky: [[-1, '#0a1518'], [0, '#3d2c26'], [.08, '#1c2a31'], [.35, '#0a141b'], [1, '#04090d']], fog: ['#2a2624', 60, 620], sun: [-.4, .7, .3], sunC: '#9fc3dc', sunI: 1.5, hemi: ['#8fb0c2', '#6a4c38', 1.7], night: 1, exp: 1.35, build() {
     ribbon([[-90, -.05], [90, -.05]], -200, 1000, new T.MeshStandardMaterial({ map: noiseTex('#41464a', '#262b2e', 5000, 9), roughness: .9 }), { v: 18 });
-    mirrorRibbon([[-7.5, 0], [7.5, 0]], -200, 1000, wetGround(new T.MeshStandardMaterial({ map: asphalt(2, { width: 15, base: '#33373a' }), roughness: .5, metalness: .1 }), .95, .46));
+    mirrorRibbon([[-7.5, 0], [7.5, 0]], -200, 1000, wetGround(made('road', new T.MeshStandardMaterial({ map: asphalt(2, { width: 15, base: '#33373a' }), roughness: .5, metalness: .1 })), .95, .46));
     const town = []; for (let s = -150; s < 1000; s += 24) for (const d of [-1, 1]) town.push({ s, x: d * (95 + R() * 150), w: 16 + R() * 18, d: 16 + R() * 14, t: 22 + R() * R() * 95 }); many(unit, facade(.34, '#161d23', ['#0e1418', '#1c262d']), town, false);
     const cs = ['#b5402c', '#2d6c78', '#d0a33a', '#7c868a', '#3f6b50', '#8b4a2a'], cont = []; for (let s = -80; s < 760; s += 13) for (const d of [-1, 1]) { const n = 1 + (R() * 4 | 0); for (let k = 0; k < n; k++) cont.push({ s: s + R() * 1.4, x: d * (22 + R() * 2), y: k * 2.6, w: 2.6, t: 2.55, d: 12, c: cs[R() * 6 | 0] }); }
-    many(unit, new T.MeshStandardMaterial({ map: canvasTex(256, 64, (c, w, h) => { for (let x = 0; x < w; x += 8) { c.fillStyle = x % 16 ? '#e2e2e2' : '#a9a9a9'; c.fillRect(x, 0, 8, h); } }), roughness: .6, metalness: .3 }), cont);
+    many(unit, new T.MeshStandardMaterial({ map: canvasTex(256, 64, (c, w, h) => { for (let x = 0; x < w; x += 8) { c.fillStyle = x % 16 ? '#e2e2e2' : '#a9a9a9'; c.fillRect(x, 0, 8, h); } }), roughness: .6, metalness: .3, userData: { k: 'metal' } }), cont);
     lamps(-40, 760, 32, 12); const crowd = []; for (let i = 0; i < 330; i++) { const s = R() < .6 ? -8 + R() * 60 : 350 + R() * 95, d = R() < .5 ? -1 : 1; crowd.push({ s, x: d * (9.2 + R() * 4.5) }); }
     for (let i = 0; i < 170; i++) crowd.push({ s: 52 + R() * 298, x: (R() < .5 ? -1 : 1) * (9.2 + R() * 3) });
     // Close to the road, so the speed shows: striped barriers and arches of light
@@ -199,14 +199,14 @@ const WORLDS = [
     checker(0, 7.4); checker(402, 7.4); gantry(402, 8.6, 'FINISH, CALMLY'); this.tree = new T.Group(); mesh(box(.5, 3.4, .3), std('#17191a', .6), 0, 1.7, 0, this.tree); this.bulbs = [2.9, 2.2, 1.5, .8].map((h, i) => mesh(new T.SphereGeometry(.2, 16, 12), glow(i === 3 ? '#39ff6a' : '#ffb01f', 0.05).clone(), 0, h, .16, this.tree)); put(this.tree, 7, 0);
   } },
   // 1. Desert highway, sunset
-  { len: 6000, half: 8, sky: [[-1, '#7a4a33'], [0, '#ffb07a'], [.06, '#f48f63'], [.22, '#b56a75'], [.55, '#4f5784'], [1, '#26345c']], fog: ['#e59a6e', 90, 900], sun: [-.55, .26, -.8], sunC: '#ffcf97', sunI: 3, hemi: ['#a7a0c0', '#8a5a3c', .85], sunSize: 420, build() {
+  { mist: [.0007, 18, 0], len: 6000, half: 8, sky: [[-1, '#7a4a33'], [0, '#ffb07a'], [.06, '#f48f63'], [.22, '#b56a75'], [.55, '#4f5784'], [1, '#26345c']], fog: ['#e59a6e', 90, 900], sun: [-.55, .26, -.8], sunC: '#ffcf97', sunI: 3, hemi: ['#a7a0c0', '#8a5a3c', .85], sunSize: 420, build() {
     const sand = new T.MeshStandardMaterial({ map: canvasTex(1024, 1024, (c, w, h) => {
       c.fillStyle = '#b87c50'; c.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { const x = R() * w, y = R() * h, r = 60 + R() * 150, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, R() < .5 ? 'rgba(222,160,108,.3)' : 'rgba(126,74,46,.26)'); g.addColorStop(1, 'rgba(160,100,60,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
       for (let y = 0; y < h; y += 16) for (const [o, s] of [[0, 'rgba(110,62,38,.3)'], [5, 'rgba(255,205,150,.22)']]) { c.strokeStyle = s; c.lineWidth = 4; c.beginPath(); for (let x = 0; x <= w; x += 16) c.lineTo(x, y + o + Math.sin(x / w * 12.566 + Math.sin(y / h * 6.283) * 2) * 9 + Math.sin(x / w * 37.7) * 3); c.stroke(); }
       for (let i = 0; i < 2600; i++) { c.fillStyle = R() < .5 ? 'rgba(90,50,30,.35)' : 'rgba(255,220,175,.3)'; c.fillRect(R() * w, R() * h, 1 + R() * 3, 1 + R() * 2); }
-    }, true), roughness: 1 }); sand.map.repeat.set(12, 1);
+    }, true), roughness: 1 }); raised(sand, .25); sand.map.repeat.set(12, 1);
     ribbon([[-180, 6], [-70, 1.2], [-24, -.2], [-9, -.06], [9, -.06], [24, -.2], [70, 1.2], [180, 6]], -200, 6500, sand, { ds: 10, v: 30, wob: (j, s) => (j < 3 || j > 4) ? Math.sin(s * .013 + j) * (Math.abs(j - 3.5) - 1) * 1.1 : 0 });
-    ribbon([[-8.4, 0], [8.4, 0]], -200, 6500, new T.MeshStandardMaterial({ map: asphalt(4, { width: 16.8, base: '#4a4644' }), roughness: .75 }));
+    ribbon([[-8.4, 0], [8.4, 0]], -200, 6500, made('road', new T.MeshStandardMaterial({ map: asphalt(4, { width: 16.8, base: '#4a4644' }), roughness: .75 })));
     rail(8.9, -100, 6400, std('#a7a39a', .45, .7)); const bush = [], cac = [], arm = [], rock = [], pole = [];
     for (let s = -60; s < 6400; s += 9) { const d = R() < .5 ? -1 : 1; bush.push({ s, x: d * (13 + R() * 60), y: -.2, k: .5 + R() * 1.1, r: R() * 6, t: .7, c: ['#6b6a3a', '#8a7c45', '#565b36'][R() * 3 | 0] }); if (R() < .28) { const x = d * (15 + R() * 45), k = .8 + R() * .7; cac.push({ s, x, k }); arm.push({ s, x: x + .75 * k, y: 1.7 * k, k: k * .5 }, { s, x: x - .7 * k, y: 1.2 * k, k: k * .45 }); } if (R() < .2) rock.push({ s, x: d * (24 + R() * 90), y: -.5, k: 1 + R() * 4, r: R() * 6 }); }
     many(new T.IcosahedronGeometry(1, 0), std('#ffffff', 1), bush); many(new T.CapsuleGeometry(.32, 3.4, 6, 12).translate(0, 1.9, 0), std('#5c6e3c', .9), cac); many(new T.CapsuleGeometry(.4, 2.2, 6, 10).translate(0, 1.2, 0), std('#5c6e3c', .9), arm); many(new T.DodecahedronGeometry(1, 0), std('#8f5a3b', 1), rock);
@@ -218,11 +218,11 @@ const WORLDS = [
     for (const [s, t] of [[420, 'NEXT TOASTER 900 KM'], [1500, 'DRIVE SENSIBLY'], [2900, 'YOU ARE STILL SPEEDING']]) gantry(s, 10, t, '#1d5c63', '#f4f1e8');
   } },
   // 2. Mountain pass, blue moonlight
-  { len: 2600, half: 6.2, slope: .05, sky: [[-1, '#0b1a26'], [0, '#4a7286'], [.1, '#2b5068'], [.4, '#112a3f'], [1, '#071422']], fog: ['#37596b', 30, 330], sun: [.5, .62, -.3], sunC: '#bfe0f2', sunI: 1.5, hemi: ['#6f9fb8', '#20312c', .85], night: 1, sunSize: 200, build() {
-    const rock = new T.MeshStandardMaterial({ map: rockTex(), roughness: 1, flatShading: true, vertexColors: true }), wob = (j, s) => Math.sin(s * .21 + j * 2.1) * 1.1 + Math.sin(s * .07 + j) * 1.6;
+  { mist: [.0014, 40, -60], len: 2600, half: 6.2, slope: .05, sky: [[-1, '#0b1a26'], [0, '#4a7286'], [.1, '#2b5068'], [.4, '#112a3f'], [1, '#071422']], fog: ['#37596b', 30, 330], sun: [.5, .62, -.3], sunC: '#bfe0f2', sunI: 1.5, hemi: ['#6f9fb8', '#20312c', .85], night: 1, sunSize: 200, build() {
+    const rock = raised(new T.MeshStandardMaterial({ map: rockTex(), roughness: 1, flatShading: !surfaceT, vertexColors: true }), .5), wob = (j, s) => Math.sin(s * .21 + j * 2.1) * 1.1 + Math.sin(s * .07 + j) * 1.6;
     const above = cliff([[-36, 34], [-25, 25], [-16, 13], [-11, 4.2], [-8, .1], [-6.6, -.04]], rock, (j, s) => j < 4 ? wob(j, s) * (4 - j) * .55 : 0, g => Math.min(1, Math.max(0, 4 - g) * 1.4));
     const below = cliff([[6.6, -.04], [8.6, -.3], [13, -6], [22, -19], [36, -40]], rock, (j, s) => j > 1 ? wob(j, s) * (j - 1) * .5 : 0, g => Math.min(1, Math.max(0, g - 1) * 1.4));
-    ribbon([[-6.8, 0], [6.8, 0]], -200, 3100, new T.MeshStandardMaterial({ map: asphalt(2, { width: 13.6, two: 1, base: '#33383b' }), roughness: .5, metalness: .1 }), { ds: 2 });
+    ribbon([[-6.8, 0], [6.8, 0]], -200, 3100, made('road', new T.MeshStandardMaterial({ map: asphalt(2, { width: 13.6, two: 1, base: '#33383b' }), roughness: .5, metalness: .1 })), { ds: 2 });
     rail(6.5, -100, 2900, std('#c9d2d5', .4, .7)); const refl = [], tree = [], tip = [], arrow = [];
     for (let s = -80; s < 3000; s += 8) refl.push({ s, x: 6.42, y: .62, w: .05, d: .2, t: .12 }, { s, x: -6.42, y: .62, w: .05, d: .2, t: .12 }); many(unit, glow('#ff5a3c', 2), refl, false);
     for (let s = -90; s < 3050; s += 3.4) { const l = R() < .5, x = l ? -(15 + R() * 19) : 11 + R() * 20, k = 1 + R() * .9, y = (l ? above : below)(s, x + k * .8) - .5 * k - .6; tree.push({ s, x, y, k, w: .74, d: .74 }); tip.push({ s, x, y: y + 1.9 * k, k: k * .95, w: .74, d: .74 }); }
@@ -234,10 +234,10 @@ const WORLDS = [
     lamps(30, 2700, 65, 7.6, 7, false); gantry(2600, 8, 'BOTTOM OF HILL'); checker(2600, 6.6);
   } },
   // 3. Seaside city, noon
-  { len: 2400, half: 10, sky: [[-1, '#8fb9c4'], [0, '#e6f3ee'], [.12, '#a8dcea'], [.5, '#4aa5d4'], [1, '#2476b5']], fog: ['#d3ebec', 140, 900], sun: [-.45, .8, -.25], sunC: '#fff1d2', sunI: 2.6, hemi: ['#bfe3f2', '#b59a78', 1], sunSize: 260, build() {
+  { mist: [.0006, 25, 0], len: 2400, half: 10, sky: [[-1, '#8fb9c4'], [0, '#e6f3ee'], [.12, '#a8dcea'], [.5, '#4aa5d4'], [1, '#2476b5']], fog: ['#d3ebec', 140, 900], sun: [-.45, .8, -.25], sunC: '#fff1d2', sunI: 2.6, hemi: ['#bfe3f2', '#b59a78', 1], sunSize: 260, build() {
     ribbon([[-90, 0], [90, 0]], -200, 3000, new T.MeshStandardMaterial({ map: noiseTex('#cdbb9c', '#ad9875', 3000, 8), roughness: 1 }), { v: 20 }).position.y = -.06;
-    ribbon([[-10.5, 0], [10.5, 0]], -200, 3000, new T.MeshStandardMaterial({ map: asphalt(4, { width: 21, two: 1, base: '#55585a' }), roughness: .8 }));
-    const paving = new T.MeshStandardMaterial({ map: pavingTex(), roughness: .95 }), kerb = new T.MeshStandardMaterial({ map: canvasTex(128, 256, (c, w, h) => { c.fillStyle = '#8f8a80'; c.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(${R() < .5 ? '0,0,0' : '255,255,255'},${R() * .16})`; c.fillRect(R() * w, R() * h, 2, 2); } c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(w * .6, 0, w * .4, h); c.fillStyle = '#4a4640'; c.fillRect(0, 0, w, 5); c.fillRect(0, 0, 4, h); }, true), roughness: .9 });
+    ribbon([[-10.5, 0], [10.5, 0]], -200, 3000, made('road', new T.MeshStandardMaterial({ map: asphalt(4, { width: 21, two: 1, base: '#55585a' }), roughness: .8 })));
+    const paving = raised(new T.MeshStandardMaterial({ map: pavingTex(), roughness: .85 }), .03), kerb = new T.MeshStandardMaterial({ map: canvasTex(128, 256, (c, w, h) => { c.fillStyle = '#8f8a80'; c.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(${R() < .5 ? '0,0,0' : '255,255,255'},${R() * .16})`; c.fillRect(R() * w, R() * h, 2, 2); } c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(w * .6, 0, w * .4, h); c.fillStyle = '#4a4640'; c.fillRect(0, 0, w, 5); c.fillRect(0, 0, 4, h); }, true), roughness: .9 });
     ribbon([[-17.2, .22, 0], [-10.8, .22, 1]], -200, 3000, paving, { v: 6.4 }); ribbon([[10.8, .22, 0], [17.2, .22, 1]], -200, 3000, paving, { v: 6.4 });
     ribbon([[-10.8, .22, 0], [-10.5, .22, .6], [-10.44, 0, 1]], -200, 3000, kerb, { v: 1.2 }); ribbon([[10.44, 0, 1], [10.5, .22, .6], [10.8, .22, 0]], -200, 3000, kerb, { v: 1.2 });
     const f = [facade(0, '#ffffff', ['#3e6b7c', '#558797', '#2c4f60', '#e9efe9']), facade(0, '#f2f2f2', ['#4b3c34', '#6d5a4e', '#8fb0b6'])], cs = ['#f2b8a0', '#f4dca2', '#a9d6cf', '#e98f76', '#fbf4e4', '#c9d9a8', '#8fc1d6', '#e7c7b2'], b = [[], []], aw = [], tr = [], tops = [], shop = []; let kind = 0;
@@ -251,10 +251,10 @@ const WORLDS = [
     gantry(2400, 11.5, 'TOLL BRIDGE. EXACT CHANGE.'); checker(2400, 10.4);
   } },
   // 4. Runway, night
-  { len: 6000, half: 24, sky: [[-1, '#0a1220'], [0, '#6a4b49'], [.05, '#3b3f55'], [.3, '#14233a'], [1, '#070f1d']], fog: ['#33364a', 120, 1100], sun: [.4, .6, .5], sunC: '#b9cdf0', sunI: 1.9, hemi: ['#8aa2cc', '#3a3a3c', 1.4], night: 1, exp: 1.25, build() {
+  { mist: [.0014, 7, 0], len: 6000, half: 24, sky: [[-1, '#0a1220'], [0, '#6a4b49'], [.05, '#3b3f55'], [.3, '#14233a'], [1, '#070f1d']], fog: ['#33364a', 120, 1100], sun: [.4, .6, .5], sunC: '#b9cdf0', sunI: 1.9, hemi: ['#8aa2cc', '#3a3a3c', 1.4], night: 1, exp: 1.25, build() {
     ribbon([[-200, -.1], [200, -.1]], -200, 6600, new T.MeshStandardMaterial({ map: canvasTex(512, 512, (c, w, h) => { c.fillStyle = '#2a3a2c'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(70,98,66,.4)'; c.fillRect(0, 0, w / 2, h); for (let i = 0; i < 9000; i++) { c.fillStyle = R() < .5 ? 'rgba(16,26,18,.4)' : 'rgba(104,132,88,.3)'; c.fillRect(R() * w, R() * h, 1.5, 3 + R() * 7); } }, true), roughness: 1 }), { v: 17, ds: 20 });
     const t = canvasTex(1024, 1024, (c, w, h) => { c.fillStyle = '#34373b'; c.fillRect(0, 0, w, h); for (let i = 0; i < 26000; i++) { c.fillStyle = `rgba(${R() < .5 ? '0,0,0' : '255,255,255'},${R() * .12})`; c.fillRect(R() * w, R() * h, 1, 1.6); } c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 2; for (let y = 0; y < h; y += 170) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); } c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(w * .36, 0, w * .1, h); c.fillRect(w * .54, 0, w * .1, h); c.fillStyle = '#e6e3d8'; c.fillRect(w / 2 - 9, 0, 18, h * .55); c.fillRect(26, 0, 14, h); c.fillRect(w - 40, 0, 14, h); }, true);
-    mirrorRibbon([[-24.5, 0], [24.5, 0]], -200, 6600, wetGround(new T.MeshStandardMaterial({ map: t, roughness: .5, metalness: .1 }), .8, .4), { v: 50 });
+    mirrorRibbon([[-24.5, 0], [24.5, 0]], -200, 6600, wetGround(new T.MeshStandardMaterial({ map: t, roughness: .5, metalness: .1, userData: { k: 'road' } }), .8, .4), { v: 50 });
     const e = [], c = [], g = []; for (let s = -100; s < 6500; s += 15) { for (const d of [-1, 1]) e.push({ s, x: d * 24.3, y: .25 }); c.push({ s, x: 0, y: .06, k: .7 }); if (s % 45 < 15) for (const d of [-1, 1]) g.push({ s, x: d * 33, y: .4 }); } const sp = new T.SphereGeometry(.22, 10, 8); many(sp, glow('#ffe3b0', 6), e, false); many(sp, glow('#ffffff', 5), c, false); many(sp, glow('#2f7bff', 7), g, false);
     const lawn = []; for (let s = -100; s < 6500; s += 2.6) lawn.push({ s, x: (R() < .5 ? -1 : 1) * (25.4 + R() * R() * 26), y: -.1, k: .9 + R() * .9, r: R() * 6, c: ['#4d6a48', '#5d7a50', '#3d553d'][R() * 3 | 0] }); strewn(tuft(), std('#ffffff', 1), lawn);
     const hang = []; for (let s = 0; s < 6500; s += 150) { const d = R() < .5 ? -1 : 1; hang.push({ s, x: d * (75 + R() * 20), w: 40, d: 46, t: 1 }); } many(new T.CylinderGeometry(.5, .5, 1, 20, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).scale(1, 28, 1), std('#59666e', .5, .5), hang, false);
@@ -263,7 +263,7 @@ const WORLDS = [
     const sign = ['STILL GOING', '11 KM LEFT', 'WHO BUILT THIS', 'IT DOES END']; for (let i = 0; i < 4; i++) { const b = banner(sign[i], 16, '#111416', '#ffd84a'); b.material.emissiveMap = b.material.map; b.material.emissiveIntensity = .9; const h = new T.Group(); b.position.y = 2.4; h.add(b); put(h, 500 + i * 900, i % 2 ? 36 : -36, 0, i % 2 ? -.4 : .4); }
   } },
   // 5. Three towers, golden hour
-  { len: 640, half: 9, sky: [[-1, '#d98f63'], [-.12, '#f0b483'], [0, '#ffd3a0'], [.1, '#f6b48a'], [.4, '#8aa6c4'], [1, '#3f6ea3']], fog: ['#efb88c', 140, 1100], sun: [.72, .3, -.6], sunC: '#ffdcaa', sunI: 3, hemi: ['#d7dcec', '#c08d63', 1], sunSize: 380, build() {
+  { mist: [.0012, 50, -150], len: 640, half: 9, sky: [[-1, '#d98f63'], [-.12, '#f0b483'], [0, '#ffd3a0'], [.1, '#f6b48a'], [.4, '#8aa6c4'], [1, '#3f6ea3']], fog: ['#efb88c', 140, 1100], sun: [.72, .3, -.6], sunC: '#ffdcaa', sunI: 3, hemi: ['#d7dcec', '#c08d63', 1], sunSize: 380, build() {
     const FR = [-60, 215, 447], TO = [170, 385, 640], FL = [0, -14, -32], CH = [7, 18, 20], marble = new T.MeshStandardMaterial({ map: canvasTex(512, 512, (c, w, h) => { c.fillStyle = '#e9e0d0'; c.fillRect(0, 0, w, h); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) { c.fillStyle = '#c9b79a'; c.fillRect(i * 256, j * 256, 256, 256); } c.strokeStyle = 'rgba(120,95,70,.25)'; for (let i = 0; i < 26; i++) { c.beginPath(); c.moveTo(R() * w, R() * h); c.bezierCurveTo(R() * w, R() * h, R() * w, R() * h, R() * w, R() * h); c.stroke(); } }, true), roughness: .22, metalness: .05 });
     marble.map.repeat.set(3, 1); const wall = facade(.35, '#7d8f9c', ['#27475a', '#3a6277', '#55839a']); for (const t of [wall.map, wall.emissiveMap]) t.wrapS = t.wrapT = T.RepeatWrapping;
     const tower = (h, L) => { const g = new T.BoxGeometry(20, h, L), a = g.attributes.uv; for (let i = 0; i < 24; i++) a.setXY(i, a.getX(i) * Math.round((i < 8 ? L : 20) / 3.2) / 8, a.getY(i) * h / FLOOR); return g; };
@@ -286,8 +286,8 @@ const WORLDS = [
     ribbon([[-700, -200], [700, -200]], -200, 1300, std('#b98b68', 1), { ds: 100 });
   } },
   // 6. Frozen sea, cold daylight
-  { len: 2600, half: 17, sky: [[-1, '#8fb6c6'], [0, '#eef8fa'], [.1, '#c4e3ee'], [.45, '#78b3d2'], [1, '#3a7cab']], fog: ['#c3e0ea', 160, 950], sun: [-.6, .42, -.55], sunC: '#fff0dc', sunI: 1.75, hemi: ['#a9d6ea', '#6fa0b4', .62], sunSize: 300, exp: .74, build() {
-    const ice = new T.MeshStandardMaterial({ map: canvasTex(1024, 1024, (c, w, h) => { c.fillStyle = '#8fc3d6'; c.fillRect(0, 0, w, h); for (let i = 0; i < 150; i++) { const x = R() * w, y = R() * h, r = 30 + R() * 130, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, R() < .6 ? 'rgba(235,250,255,.42)' : 'rgba(50,120,150,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); } for (let i = 0; i < 26; i++) { let x = R() * w, y = R() * h; c.strokeStyle = R() < .5 ? 'rgba(255,255,255,.8)' : 'rgba(60,125,155,.5)'; c.lineWidth = 1 + R() * 3; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 7; k++) { x += (R() - .5) * 190; y += (R() - .5) * 190; c.lineTo(x, y); } c.stroke(); } }, true), roughness: .5, metalness: 0, envMapIntensity: .55 }); ice.map.repeat.set(6, 1);
+  { mist: [.0011, 14, 0], len: 2600, half: 17, sky: [[-1, '#8fb6c6'], [0, '#eef8fa'], [.1, '#c4e3ee'], [.45, '#78b3d2'], [1, '#3a7cab']], fog: ['#c3e0ea', 160, 950], sun: [-.6, .42, -.55], sunC: '#fff0dc', sunI: 1.75, hemi: ['#a9d6ea', '#6fa0b4', .62], sunSize: 300, exp: .74, build() {
+    const ice = new T.MeshStandardMaterial({ map: canvasTex(1024, 1024, (c, w, h) => { c.fillStyle = '#8fc3d6'; c.fillRect(0, 0, w, h); for (let i = 0; i < 150; i++) { const x = R() * w, y = R() * h, r = 30 + R() * 130, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, R() < .6 ? 'rgba(235,250,255,.42)' : 'rgba(50,120,150,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); } for (let i = 0; i < 26; i++) { let x = R() * w, y = R() * h; c.strokeStyle = R() < .5 ? 'rgba(255,255,255,.8)' : 'rgba(60,125,155,.5)'; c.lineWidth = 1 + R() * 3; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 7; k++) { x += (R() - .5) * 190; y += (R() - .5) * 190; c.lineTo(x, y); } c.stroke(); } }, true), roughness: .5, metalness: 0, envMapIntensity: .55, userData: { k: 'snow' } }); ice.map.repeat.set(6, 1);
     wetGround(ice, .22, .4); mirrorRibbon([[-120, 0], [120, 0]], -240, 2500, ice, { v: 40, ds: 20 }); mirrorRibbon([[-120, 0], [120, 0]], 2546, 3200, ice, { v: 40, ds: 20 });
     const birds = []; for (let s = 20; s < 2450; s += 30) { const d = R() < .5 ? -1 : 1, x = d * (19 + R() * 3); for (let i = 0, n = 1 + R() * 4 | 0; i < n; i++) birds.push({ s: s + R() * 4, x: x + R() * 3 * d, k: .8 + R() * .5, r: -d * Math.PI / 2 + (R() - .5) }); } penguins(birds); ribbon([[-400, -1.6], [400, -1.6]], -240, 3300, std('#0b3a4a', .08, .4), { ds: 60 });
     const lip = std('#8fc4d6', .4); for (const s of [2500, 2546]) { const m = mesh(box(240, 1.7, .4), lip, 0, 0, 0); put(m, s, 0, -.86); }

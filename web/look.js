@@ -1,65 +1,6 @@
 // ── The look: glow, reflections, rounded car bodies, people and skies ───────────────────────────
 const quietMotion = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-// Light first goes into a high-range image. Bright parts bleed, then it is toned for the screen.
-let post = null;
-function initPost(gl) {
-  if (!gl.capabilities.isWebGL2 || !gl.extensions.has('EXT_color_buffer_float')) return; // old hardware keeps the plain look
-  const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new T.Mesh(new T.PlaneGeometry(2, 2)), sc = new T.Scene(); quad.frustumCulled = false; sc.add(quad);
-  const target = (o = {}) => new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, ...o });
-  const pass = (uniforms, fragmentShader, extra) => new T.ShaderMaterial({ uniforms, fragmentShader, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', depthTest: false, depthWrite: false, toneMapped: false, ...extra });
-  const main = target({ depthBuffer: true, samples: 4 }), back = target({ depthBuffer: true }), mir = target({ depthBuffer: true, samples: 2 }), chain = Array.from({ length: 5 }, () => target());
-  const down = pass({ t: { value: null }, px: { value: new T.Vector2() }, cut: { value: 0 } }, 'uniform sampler2D t;uniform vec2 px;uniform float cut;varying vec2 u;vec3 g(vec2 o){vec3 c=min(texture2D(t,u+o*px).rgb,vec3(24.));if(cut>0.){float l=max(c.r,max(c.g,c.b));c*=smoothstep(cut,cut*2.2,l)/(1.+l*.12);}return c;}void main(){gl_FragColor=vec4((g(vec2(-1,-1))+g(vec2(1,-1))+g(vec2(-1,1))+g(vec2(1,1)))*.25,1.);}');
-  const up = pass({ t: { value: null }, px: { value: new T.Vector2() } }, 'uniform sampler2D t;uniform vec2 px;varying vec2 u;void main(){vec3 c=texture2D(t,u).rgb*4.;for(int i=0;i<4;i++){vec2 d=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);c+=texture2D(t,u+d*px).rgb*2.;}c+=texture2D(t,u+px).rgb+texture2D(t,u-px).rgb+texture2D(t,u+vec2(px.x,-px.y)).rgb+texture2D(t,u+vec2(-px.x,px.y)).rgb;gl_FragColor=vec4(c/16.*.85,1.);}', { blending: T.AdditiveBlending, transparent: true });
-  const last = pass({ t: { value: null }, b: { value: null }, ex: { value: 1 }, glow: { value: 0 }, rush: { value: 0 }, vig: { value: 0 } }, `uniform sampler2D t,b;uniform float ex,glow,rush,vig;varying vec2 u;
-    vec3 fit(vec3 v){vec3 a=v*(v+.0245786)-.000090537;return a/(v*(.983729*v+.432951)+.238081);}
-    vec3 aces(vec3 c){c*=ex/.6;c=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*c;c=fit(c);return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c,0.,1.);}
-    void main(){vec2 d=u-vec2(.5,.54);float far=smoothstep(.12,.7,length(d*vec2(1.25,1.)));vec3 c=texture2D(t,u).rgb;
-      if(rush>.01){for(int i=1;i<8;i++)c+=texture2D(t,u-d*far*rush*.11*float(i)/7.).rgb;c/=8.;}
-      c+=texture2D(b,u).rgb*glow;c=aces(c);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.1);
-      c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));c*=1.-vig*smoothstep(.35,.95,length((u-.5)*vec2(1.15,1.)));
-      gl_FragColor=vec4(c,1.);}`);
-  const draw = (mat, to) => { quad.material = mat; gl.setRenderTarget(to); gl.render(sc, cam); };
-  const rcam = new T.PerspectiveCamera(), look = new T.Vector3(), clear = gl.autoClear;
-  gl.toneMapping = T.NoToneMapping;
-  post = {
-    back, matrix: new T.Matrix4(),
-    size(w, h) { main.setSize(w, h); back.setSize(w >> 1, h >> 1); chain.forEach((r, i) => r.setSize(Math.max(2, w >> i + 1), Math.max(2, h >> i + 1))); },
-    // The world as seen in flat wet ground at height 0
-    reflect(scene, cam) {
-      if (!shiny.length) return; cam.updateMatrixWorld(); cam.getWorldDirection(look); rcam.projectionMatrix.copy(cam.projectionMatrix); rcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
-      rcam.position.set(cam.position.x, -cam.position.y, cam.position.z); rcam.lookAt(rcam.position.x + look.x, rcam.position.y - look.y, rcam.position.z + look.z); rcam.updateMatrixWorld(); post.matrix.multiplyMatrices(rcam.projectionMatrix, rcam.matrixWorldInverse);
-      for (const m of shiny) m.visible = false; gl.setRenderTarget(back); gl.render(scene, rcam); for (const m of shiny) m.visible = true; gl.shadowMap.autoUpdate = false;
-    },
-    render(scene, cam, rush, night) {
-      post.reflect(scene, cam); gl.setRenderTarget(main); gl.render(scene, cam); gl.shadowMap.autoUpdate = true;
-      let src = main; chain.forEach((r, i) => { down.uniforms.t.value = src.texture; down.uniforms.px.value.set(.5 / src.width, .5 / src.height); if (!i) down.uniforms.px.value.multiplyScalar(2); down.uniforms.cut.value = i ? 0 : night ? 1.5 : 2.4; draw(down, r); src = r; });
-      gl.autoClear = false; for (let i = chain.length - 1; i > 0; i--) { up.uniforms.t.value = chain[i].texture; up.uniforms.px.value.set(1 / chain[i].width, 1 / chain[i].height); draw(up, chain[i - 1]); } gl.autoClear = clear;
-      const q = last.uniforms; q.t.value = main.texture; q.b.value = chain[0].texture; q.ex.value = gl.toneMappingExposure; q.glow.value = night ? .34 : .16; q.rush.value = rush; q.vig.value = .34; draw(last, null);
-    },
-    inset(scene, cam, w, h) { const p = gl.getPixelRatio(), W = Math.round(w * p), H = Math.round(h * p); if (mir.width !== W || mir.height !== H) mir.setSize(W, H); gl.setRenderTarget(mir); gl.render(scene, cam); gl.setRenderTarget(null); },
-    showInset() { const q = last.uniforms; q.t.value = mir.texture; q.glow.value = q.rush.value = q.vig.value = 0; draw(last, null); },
-  };
-}
-
-// Flat ground that mirrors the world. `wet` is how much of it is puddle.
-let shiny = [];
-function wetGround(mat, strength, wet) {
-  if (!post) return mat;
-  mat.onBeforeCompile = s => {
-    s.uniforms.mirrorT = { value: post.back.texture }; s.uniforms.mirrorM = { value: post.matrix };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 mirrorM;varying vec4 vMir;varying vec3 vWet;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWet=(modelMatrix*vec4(position,1.)).xyz;vMir=mirrorM*vec4(vWet,1.);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D mirrorT;varying vec4 vMir;varying vec3 vWet;
-      float hs(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}
-      float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}`)
-      .replace('#include <output_fragment>', `float n1=ns(vWet.xz*vec2(.42,.16))*.65+ns(vWet.xz*vec2(1.3,.6))*.35;float pud=smoothstep(${(1 - wet).toFixed(2)}-.12,${(1 - wet).toFixed(2)}+.12,n1);
-      vec2 mu=vMir.xy/vMir.w*.5+.5;float ry=mix(.03,.006,pud);vec3 rf=vec3(0.);for(int i=0;i<6;i++){float k=(float(i)+hs(vWet.xz*9.+float(i)))/6.-.5;rf+=min(texture2D(mirrorT,mu+vec2((hs(vWet.xz*7.+float(i)*3.)-.5)*ry*.25,k*ry*2.)).rgb,vec3(5.));}rf/=6.;
-      float fr=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.);outgoingLight=outgoingLight*mix(1.,.62,pud)+rf*(.08+.92*fr)*mix(.4,1.,pud)*${strength.toFixed(2)};\n#include <output_fragment>`);
-  }; return mat;
-}
-function mirrorRibbon(...a) { const m = ribbon(...a); if (post) shiny.push(m); return m; }
-
 // ── Shapes ─────────────────────────────────────────────────────────────────────────────────────
 function merge(list) {
   const parts = list.map(g => g.index ? g.toNonIndexed() : g), n = parts.reduce((a, g) => a + g.attributes.position.count, 0), g = new T.BufferGeometry(); let o = 0;
@@ -94,7 +35,7 @@ function loft(key, pts, width, { lift = .06, r = .11, narrow = [.62, .2], taper 
   return geos[key] = g;
 }
 const paints = {};
-const carPaint = c => paints[c] ||= new T.MeshPhysicalMaterial({ color: c, roughness: .42, metalness: .35, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 1.25 });
+const carPaint = c => paints[c] ||= new T.MeshPhysicalMaterial({ color: c, roughness: .42, metalness: .4, clearcoat: 1, clearcoatRoughness: .035, envMapIntensity: 1.25 });
 function strut(a, b, w, mat, parent) { const v = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), m = mesh(box(w, 1, w * .8), mat, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, parent); m.scale.y = v.length(); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v.normalize()); return m; }
 let blobTex;
 function contact(g, w, l) { // the soft dark patch that sits a car on the road
@@ -115,8 +56,8 @@ const now = { value: 0 }; // seconds, shared by everything that moves on its own
 // Every part of one person shares `ph`, made from where they stand, so the parts move together.
 const PH = 'float ph=fract(instanceMatrix[3].z*.371+instanceMatrix[3].x*.773);';
 function animated(mat, code) {
-  const patch = m => { if (!quietMotion) { m.onBeforeCompile = s => { s.uniforms.now = now; s.vertexShader = 'uniform float now;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + PH + code); }; m.customProgramCacheKey = () => code; } return m; };
-  const m = patch(mat.clone()); m.shade = () => patch(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })); return m;
+  const patch = m => { if (!quietMotion) { m.onBeforeCompile = s => { s.uniforms.now = now; if (m.isMeshStandardMaterial) surfaced(m, s); s.vertexShader = 'uniform float now;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + PH + code); }; m.customProgramCacheKey = () => code; } return m; };
+  const m = patch(mat.clone()); m.steps = quietMotion ? '' : code; m.shade = () => patch(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })); return m;
 }
 const lively = (mat, amount) => animated(mat, `transformed.y+=abs(sin(now*(4.5+ph*3.)+ph*40.))*${amount.toFixed(2)}*step(.35,ph);transformed.x+=sin(now*2.+ph*30.)*.03*position.y;`);
 // Walking: up and down a short stretch of pavement. `part` is 1 for legs, -1 for arms, 0 for the rest.
@@ -149,12 +90,13 @@ function anatomy() {
     cap: merge([flesh([[0, 1.688, -.006, .086, .1], [0, 1.74, -.008, .08, .092], [0, 1.782, -.012, .046, .056], [0, 1.795, -.012, .004, .004]], 10), bit(.12, .01, .085, 0, 1.695, .125, .14)]),
   };
 }
+const MADE = { .55: 'skin', .8: 'cloth', .85: 'cloth', .9: 'cloth', .75: 'hair', .6: 'plastic' };
 function people(list, cheer = true) {
   const B = bodies ||= anatomy(); for (const k in B) [B[k]].flat().forEach((g, i) => geos['p' + k + i] = g); // kept between jobs
   const apart = []; for (const o of list) if (!apart.some(q => Math.abs(q.s - o.s) < .62 && Math.abs(q.x - o.x) < .62)) apart.push(o); // nobody stands inside anybody
   const pick = a => a[R() * a.length | 0], P = apart.map(o => { const shirt = pick(SHIRT), jacket = R() < .45 ? pick(JACKET) : 0, w = .92 + R() * .2; return { ...o, y: o.y || 0, k: .93 + R() * .12, w, r: o.r ?? (o.x > 0 ? -1 : 1) * Math.PI / 2 + (R() - .5) * .9, shirt, jacket, sleeve: jacket || shirt, skin: pick(SKIN), hair: pick(HAIR), legs: pick(TROUSERS), shoes: pick(SHOES), cloth: pick(SHIRT), long: R() < .42, cap: R() < .16, up: [cheer && R() < .5, cheer && R() < .42] }; });
-  const move = part => { const m = {}; return (rough, color = '#ffffff') => m[rough + color] ||= cheer ? lively(std(color, rough), .13) : strolling(std(color, rough), part); }, still = move(0), arms = move(-1), legs = move(1);
-  const add = (geo, mat, c, l = P, shadow = false) => { const im = many(geo, mat, c ? l.map(o => ({ ...o, c: o[c] })) : l, shadow); if (im && shadow) im.customDepthMaterial = mat.shade(); };
+  const move = part => { const m = {}; return (rough, color = '#ffffff') => m[rough + color] ||= (q => made(MADE[rough] || 'none', q))(cheer ? lively(std(color, rough), .13) : strolling(std(color, rough), part)); }, still = move(0), arms = move(-1), legs = move(1);
+  const add = (geo, mat, c, l = P, shadow = false) => { const im = many(geo, mat, c ? l.map(o => ({ ...o, c: o[c] })) : l, shadow); if (im && shadow) im.customDepthMaterial = mat.shade(); if (im && !cheer && mat.steps) { im.steps = mat.steps; (world.walkers ||= []).push(im); } };
   add(B.legs, legs(.9), 'legs', P, true); add(B.shoes, legs(.6), 'shoes'); add(B.torso, still(.85), 'shirt', P, true); add(B.belt, still(.5, '#1d1916'), 0); add(B.jacket, still(.8), 'jacket', P.filter(o => o.jacket));
   for (const i of [0, 1]) { const up = P.filter(o => o.up[i]), down = P.filter(o => !o.up[i]); add(B.armUp[i], arms(.85), 'sleeve', up, true); add(B.handUp[i], arms(.55), 'skin', up); add(B.armDown[i], arms(.85), 'sleeve', down, true); add(B.handDown[i], arms(.55), 'skin', down); }
   add(B.head, still(.55), 'skin', P, true); add(B.whites, still(.3, '#f2efe8')); add(B.pupils, still(.2, '#1a1310')); add(B.lips, still(.5, '#8a4238')); add(B.brows, still(.9), 'hair');
@@ -168,7 +110,7 @@ function penguins(list) {
 // Frees what a finished job put on the graphics card, except what other jobs share
 function discard(root) {
   const keepG = new Set(Object.values(geos)), keepM = new Set([...Object.values(mats), ...Object.values(paints)]), keepT = new Set([sideTex, blobTex]);
-  root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.isSprite && !keepG.has(o.geometry)) o.geometry.dispose(); for (const m of [o.material].flat()) if (m && !keepM.has(m)) { for (const k of ['map', 'emissiveMap']) if (m[k] && !keepT.has(m[k])) m[k].dispose(); m.dispose(); } });
+  root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.isSprite && !keepG.has(o.geometry)) o.geometry.dispose(); for (const m of [o.material].flat()) if (m && !keepM.has(m)) { m.uniforms?.map?.value?.dispose(); for (const k of ['map', 'emissiveMap']) if (m[k] && !keepT.has(m[k])) m[k].dispose(); m.dispose(); } });
 }
 
 // ── Skies ──────────────────────────────────────────────────────────────────────────────────────

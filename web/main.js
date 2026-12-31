@@ -98,8 +98,8 @@ let sharp = 1.75, gl, scene, cam, sun, hemi, head, sky3, level = -1, W, hero, ca
 const slots = Array.from({ length: 48 }, () => ({ key: '', obj: null })), pool = {};
 function initScene() {
   gl = new T.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' }); gl.outputEncoding = T.sRGBEncoding; gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12;
-  gl.shadowMap.enabled = true; initPost(gl); gl.shadowMap.type = T.PCFSoftShadowMap; scene = new T.Scene(); cam = new T.PerspectiveCamera(60, 1, .1, 2600); cam.layers.enable(1); mirror = new T.PerspectiveCamera(48, 2.6, .5, 2600);
-  sun = new T.DirectionalLight('#fff', 2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 50, bottom: -26, near: 1, far: 260 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; hemi = new T.HemisphereLight('#fff', '#888', 1);
+  gl.shadowMap.enabled = true; const ask = /[?&]quality=([012])/.exec(location.search); quality = ask ? +ask[1] : matchMedia('(pointer:coarse)').matches ? 1 : 2; initPost(gl); gl.shadowMap.type = T.PCFSoftShadowMap; scene = new T.Scene(); cam = new T.PerspectiveCamera(60, 1, .1, 2600); cam.layers.enable(1); mirror = new T.PerspectiveCamera(48, 2.6, .5, 2600);
+  sun = new T.DirectionalLight('#fff', 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(quality > 1 && post ? 4096 : 2048); Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 50, bottom: -26, near: 1, far: 260 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; hemi = new T.HemisphereLight('#fff', '#888', 1);
   head = new T.SpotLight('#ffe9c8', 0, 75, .5, .7, 1.1); scene.add(sun, sun.target, hemi, head, head.target); pmrem = new T.PMREMGenerator(gl);
   setCar(chosen);
   cable = mesh(new T.CylinderGeometry(.07, .07, 1, 8).rotateX(Math.PI / 2), std('#22282b', .4, .8)); cable.visible = false; scene.add(cable); scene.add(fx.points);
@@ -107,15 +107,18 @@ function initScene() {
 const fleet = []; let chosen = 0, picky = false; // picky: the player has picked a car before
 try { const c = localStorage.getItem('fast-serious-car'); if (c !== null && GARAGE[+c]) { chosen = +c; picky = true; } } catch { }
 function setCar(i) { chosen = (i + GARAGE.length) % GARAGE.length; if (hero) hero.visible = false; hero = fleet[chosen]; if (!hero) { hero = fleet[chosen] = playerCar(chosen); scene.add(hero); } hero.visible = true; }
+// Moves the shadow picture in whole steps, so shadow edges do not crawl
+const snapX = new T.Vector3(), snapY = new T.Vector3();
+function snapSun() { const p = sun.target.position, step = 76 / sun.shadow.mapSize.x; snapX.set(0, 1, 0).cross(W.dir).normalize(); snapY.crossVectors(W.dir, snapX); for (const v of [snapX, snapY]) { const d = p.dot(v); p.addScaledVector(v, Math.round(d / step) * step - d); } }
 function resize() { const w = innerWidth, h = innerHeight; if (w === seenW && h === seenH) return; seenW = w; seenH = h; gl.setPixelRatio(Math.min(devicePixelRatio, sharp)); gl.setSize(w, h, false); post?.size(gl.domElement.width, gl.domElement.height); cam.aspect = w / h; cam.updateProjectionMatrix(); }
 function enter(l) {
   if (l === level) return; level = l; W = WORLDS[l]; seed = 77 + l * 13;
   if (world) { scene.remove(world); scene.remove(sky3); discard(world); discard(sky3); }
   for (const s of slots) { if (s.obj) s.obj.visible = false; s.key = ''; s.obj = null; } for (const k in pool) { pool[k].forEach(o => { scene.remove(o); discard(o); }); delete pool[k]; }
   buildPath(l, W.len, W.slope || 0); world = new T.Group(); world.near = []; shiny = []; W.build(); scene.add(world);
-  const d = new T.Vector3(...W.sun).normalize(); W.dir = d; sky3 = sky(W.sky, d, W.sunC, W.sunSize); if (l === 1) sky3.add(hills('#9a5b5c', 95, 120, 1150)); if (l === 2) sky3.add(hills('#1b3a4c', 330, 140, 1200, -400), hills('#122c3b', 210, 120, 900, -400)); if (l === 6) sky3.add(hills('#b9d9e5', 95, 90, 1200)); if (l === 4) sky3.add(hills('#1f2436', 60, 80, 1200)); if (W.night) sky3.add(starfield(l === 2 ? 500 : 900)); else sky3.add(clouds(...[, ['#ffd9b8', '#c9768a', 7, .7], , ['#ffffff', '#dfeaf0', 8, .95], , ['#ffe9cf', '#dba38a', 7, .75], ['#ffffff', '#d3e4ec', 8, .85]][l])); scene.add(sky3);
-  gl.toneMappingExposure = W.exp || 1.12; scene.fog = new T.Fog(W.fog[0], W.fog[1], W.fog[2]); sun.color.set(W.sunC); sun.intensity = W.sunI; hemi.color.set(W.hemi[0]); hemi.groundColor.set(W.hemi[1]); hemi.intensity = W.hemi[2]; head.intensity = W.night ? 3.2 : 0;
-  if (!envs[l]) { const es = new T.Scene(), g = sky3.clone(); g.scale.setScalar(.03); es.add(g); for (const [x, y, z, w, d] of [[-9, 14, 0, 2.2, 30], [9, 14, 0, 2.2, 30], [0, 18, -16, 14, 2]]) { const p = new T.Mesh(new T.BoxGeometry(w, .1, d), new T.MeshBasicMaterial({ fog: false })); p.material.color.setScalar(W.night ? 5 : 1.1); p.position.set(x, y, z); es.add(p); } envs[l] = pmrem.fromScene(es, .02).texture; } scene.environment = envs[l];
+  const d = new T.Vector3(...W.sun).normalize(); W.dir = d; const puffy = [, ['#ffd9b8', '#c9768a', 7, .7], , ['#ffffff', '#dfeaf0', 8, .95], , ['#ffe9cf', '#dba38a', 7, .75], ['#ffffff', '#d3e4ec', 8, .85]][l]; sky3 = post ? brightSky(W.sky, d, W.sunC, W.sunSize, W.night, puffy) : sky(W.sky, d, W.sunC, W.sunSize); if (l === 1) sky3.add(hills('#9a5b5c', 95, 120, 1150)); if (l === 2) sky3.add(hills('#1b3a4c', 330, 140, 1200, -400), hills('#122c3b', 210, 120, 900, -400)); if (l === 6) sky3.add(hills('#b9d9e5', 95, 90, 1200)); if (l === 4) sky3.add(hills('#1f2436', 60, 80, 1200)); if (W.night) sky3.add(starfield(l === 2 ? 500 : 900)); else if (!post) sky3.add(clouds(...puffy)); scene.add(sky3);
+  gl.toneMappingExposure = W.exp || 1.12; scene.fog = new T.Fog(W.fog[0], W.fog[1], W.fog[2]); sun.color.set(W.sunC); sun.intensity = W.sunI; hemi.color.set(W.hemi[0]); hemi.groundColor.set(W.hemi[1]); hemi.intensity = W.hemi[2] * (post ? W.night ? .75 : .5 : 1); post?.cut(); head.intensity = W.night ? 3.2 : 0;
+  if (!envs[l]) { const es = new T.Scene(), g = sky3.clone();  g.scale.setScalar(.03); es.add(g); for (const [x, y, z, w, d] of [[-9, 14, 0, 2.2, 30], [9, 14, 0, 2.2, 30], [0, 18, -16, 14, 2]]) { const p = new T.Mesh(new T.BoxGeometry(w, .1, d), new T.MeshBasicMaterial({ fog: false })); p.material.color.setScalar(W.night ? 5 : 1.1); p.position.set(x, y, z); es.add(p); } skyDisc.value = 0; envs[l] = pmrem.fromScene(es, post ? .006 : .02).texture; skyDisc.value = 1; } scene.environment = envs[l];
 }
 
 // ── Particles ──────────────────────────────────────────────────────────────────────────────────
@@ -195,8 +198,8 @@ function draw(dt) {
   else { at(S[7] - camS.d * narrow, cx, 0, q2); cam.position.set(q2.x, camS.y + (ch - rush * .85) * (narrow > 1.2 ? 1.2 : 1) + (W.slope ? W.slope * camS.d * .6 : 0), q2.z); at(S[7] + 9, camS.x * .94, 0, q2); cam.lookAt(q2.x, camS.y + (S[27] > .5 ? 1.0 : -.8) - (W.slope || 0) * 9, q2.z); }
   if (rush > .4 && !calm) { const r = (rush - .4) * (boost ? .07 : .035); cam.position.x += (Math.random() - .5) * r; cam.position.y += (Math.random() - .5) * r; }
   if (shake > 0 && !calm) { cam.position.x += (Math.random() - .5) * shake; cam.position.y += (Math.random() - .5) * shake; shake = Math.max(0, shake - dt * 1.6); } if (Math.abs(cam.fov - camS.f) > .02) { cam.fov = Math.min(100, camS.f); cam.updateProjectionMatrix(); }
-  sun.target.position.set(q1.x - wx * 12, q1.y, q1.z - wz * 12); sun.position.copy(sun.target.position).addScaledVector(W.dir, 120); sky3.position.copy(cam.position); fx.step(dt);
-  gl.setViewport(0, 0, seenW, seenH); gl.setScissorTest(false); if (post) post.render(scene, cam, calm || mode !== 'play' ? 0 : Math.min(1, rush * .8 + boost * .35), W.night); else gl.render(scene, cam);
+  sun.target.position.set(q1.x - wx * 12, q1.y, q1.z - wz * 12); snapSun(); sun.position.copy(sun.target.position).addScaledVector(W.dir, 120); sky3.position.copy(cam.position); fx.step(dt);
+  gl.setViewport(0, 0, seenW, seenH); gl.setScissorTest(false); if (post) { post.track(hero); for (const s of slots) if (s.obj) post.track(s.obj); } if (post) post.render(scene, cam, calm || mode !== 'play' ? 0 : Math.min(1, rush * .8 + boost * .35), W.night, dt, calm || mode === 'garage'); else gl.render(scene, cam);
   if (l === 6) $('mir').hidden = S[2] > 1;
   if (l === 6 && mode === 'play' && S[2] < 2) { // rear-view mirror, so the submarine is not just a number. Snow from this car's own wheels would hide it.
     const m = $('mir').getBoundingClientRect(), w = m.width, h = m.height, x = m.left, y = seenH - m.bottom; mirror.position.set(q1.x, q1.y + 2.6, q1.z); mirror.lookAt(q1.x + wx * 30, q1.y + 1.6, q1.z + wz * 30); wreckage.veil(false); fx.points.material.uniforms.near.value = 30; hero.visible = false; gl.shadowMap.autoUpdate = false; if (post) { for (const m of shiny) m.visible = true; post.inset(scene, mirror, w, h); } gl.setViewport(x, y, w, h); gl.setScissor(x, y, w, h); gl.setScissorTest(true); post ? post.showInset() : gl.render(scene, mirror); gl.setScissorTest(false); gl.shadowMap.autoUpdate = true; wreckage.veil(true); fx.points.material.uniforms.near.value = 0; hero.visible = true; }
@@ -287,15 +290,17 @@ function wire() {
 function frame(now) { requestAnimationFrame(frame); const real = (now - last) / 1000 || .016, dt = Math.min(.05, real); last = now; if (window.__hold || mode === 'pause' || document.hidden) return; tickFrame(dt); pace(real); }
 // Slow computers get a softer picture, not a slower game
 // If that does not help, the limit is the screen or battery mode, so the sharp picture comes back
-let paceN = 0, paceT = 0, paceWas = 0, paceSharp = 0, paceDone = false;
+let paceAll = [], paceWas = 0, paceSharp = 0, paceQ = 0, paceDone = false;
+const setQuality = q => { if (post && q !== quality) { quality = q; post.build(); } };
 function pace(t) {
-  if (paceDone || t > .5) return; paceT += t; if (++paceN < 90) return; const avg = paceT / paceN; paceN = paceT = 0;
-  if (paceWas && avg > paceWas * .92) { sharp = paceSharp; seenW = 0; paceDone = true; return; } paceWas = 0;
-  if (avg > .024 && sharp > .8) { paceWas = avg; paceSharp = sharp; sharp = Math.max(.8, Math.min(sharp, devicePixelRatio) * .75); seenW = 0; }
+  if (paceDone || t > .5) return; if (paceAll.push(t) < 90) return; const avg = paceAll.sort((a, b) => a - b)[45]; paceAll = []; // the middle one, so a pause while loading does not count
+ 
+  if (paceWas && avg > paceWas * .92) { sharp = paceSharp; setQuality(paceQ); seenW = 0; paceDone = true; return; } paceWas = 0;
+  if (avg > (quality && post ? .0195 : .024) && (sharp > .8 || quality && post)) { paceWas = avg; paceSharp = sharp; paceQ = quality; if (quality && post) setQuality(quality - 1); else sharp = Math.max(.8, Math.min(sharp, devicePixelRatio) * .75); seenW = 0; }
 }
 function tickFrame(dt) { resize(); clock += dt; if (mode !== 'brief' && mode !== 'garage') step(dt); draw(dt); if (mode === 'menu' && core.S[2] >= 2) { endT += dt; if (endT > 2) start(picked, 'menu'); } }
 (async () => {
   try { await document.fonts?.load('800 40px "Saira Extra Condensed"'); } catch { }
-  try { await loadCore(); initScene(); if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch'); wire(); resize(); pick(0, false); start(0, 'menu'); $('load').hidden = true; requestAnimationFrame(frame); window.game = { start, step: tickFrame, core, play, menu, setRobot: v => robot = v, get level() { return level }, gl }; }
+  try { await loadCore(); initScene(); if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch'); wire(); resize(); pick(0, false); start(0, 'menu'); $('load').hidden = true; requestAnimationFrame(frame); window.game = { start, step: tickFrame, core, play, menu, setRobot: v => robot = v, get level() { return level }, gl, setQuality, get quality() { return post ? quality : -1 } }; }
   catch (e) { console.error(e); $('load').textContent = /webgl/i.test(e.message) ? 'This game needs WebGL, which is switched off in this browser. Turn on hardware acceleration, or try another browser.' : 'The game could not start: ' + e.message; }
 })();

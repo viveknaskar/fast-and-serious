@@ -240,5 +240,6 @@ const wreckage = (() => {
     for (let i = 0; i < 800; i++) marks.setMatrixAt(i, M.makeScale(0, 0, 0)); marks.instanceMatrix.needsUpdate = true; puff.forEach((o, i) => { o.life = 0; o.on = false; puffs.geometry.attributes.form.setXY(i, 0, 0); }); marks.visible = level > 0; puffs.visible = false; if (level) heat(); else cool();
   }
   const veil = on => { if (rubble) rubble.im.visible = puffs.visible = on; }; // the mirror sits inside the debris
-  return { veil, hit, step, reset, repair, rock, boom, shatter, land, window: window_ };
+  const loose = () => glass ? [glass.im, chips.im, rubble.im].filter(o => o.visible) : [];
+  return { loose, veil, hit, step, reset, repair, rock, boom, shatter, land, window: window_ };
 })();
