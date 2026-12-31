@@ -280,8 +280,8 @@ function surfaceMaps() {
 function kindOf(m) {
   if (m.userData.k) return m.userData.k; const c = m.color, l = c.r * .3 + c.g * .6 + c.b * .1;
   if (m.transparent || m.emissiveMap && !m.map || l < .001 || m.metalness < .7 && m.roughness < .12) return 'none';
-  if (m.clearcoat) return 'paint'; if (m.metalness >= .45) return 'metal'; if (l < .02 && m.roughness > .85) return 'rubber'; if (c.g > c.r * 1.25 && c.g > c.b * 1.15) return 'leaf';
-  return m.roughness >= .78 || m.vertexColors ? 'stone' : 'plastic';
+  if (m.clearcoat) return 'paint'; if (m.metalness >= .45) return 'metal'; if (l < .02 && m.roughness > .85) return 'rubber'; if (m.roughness > .85 && c.g > c.r * 1.25 && c.g > c.b * 1.15) return 'leaf';
+  return m.roughness >= (m.map ? .78 : .88) || m.vertexColors ? 'stone' : 'plastic'; // painted panels are smoother than stone and leaves
 }
 // Adds the detail to a standard material as three.js prepares it. Works on top of any other changes to the material.
 function surfaced(m, s) {
